@@ -1,6 +1,6 @@
 # Al-Quran
 
-A calm place to read the Quran in Arabic with English and Urdu translations, together with hadith by topic and a library of books, articles, audio and video.
+A calm place to read the Quran in Arabic with English, Italian and Urdu translations, together with hadith by topic, duas and a library of books, articles, audio and video.
 
 **Live site: https://al-quran.it**
 
@@ -14,6 +14,7 @@ A calm place to read the Quran in Arabic with English and Urdu translations, tog
 * A rosette for every surah with one petal per verse, which fills while you read
 * Recorded English translation, played verse after verse
 * Hadith by topic in English, Italian and Urdu, with the Arabic text, grade, source and explanation
+* Duas from Hisn al-Muslim, 136 chapters in Arabic with Italian translation and notes. In English and Urdu the source has the book as a PDF, so the site links to it
 * Library in English, Italian and Urdu
 * Menus in English, Italian and Urdu, light and dark
 * Installs on a phone like an app, and keeps every surah you opened for reading without a connection
@@ -21,7 +22,7 @@ A calm place to read the Quran in Arabic with English and Urdu translations, tog
 
 ## How the texts are treated
 
-Texts are requested from the source, kept on the device for one day, then requested again, so corrections reach the reader. They are shown unchanged, with the translation title and version. This project is independent. QuranEnc, HadeethEnc and IslamHouse have not reviewed or approved it.
+Texts are requested from the source, kept on the device for one day, then requested again, so corrections reach the reader. They are shown unchanged, with the translation title, version and source next to them, and no text is stored in this repository. This project is independent. QuranEnc, HadeethEnc and IslamHouse have not reviewed or approved it.
 
 ## How it is built
 
@@ -31,6 +32,7 @@ Plain HTML, CSS and JavaScript modules, with no framework and no build service.
 |---|---|
 | `js/app.js` | Pages, reading, saving and listening |
 | `js/api.js` | Requests and the copy kept on the device |
+| `js/duas.js` | Cuts Hisn al-Muslim into chapters |
 | `js/nav.js` | The liquid navigation bar |
 | `js/text.js` | Interface wording in three languages |
 | `tools/build.mjs` | Writes the 114 surah pages, the sitemap and the service worker version |
