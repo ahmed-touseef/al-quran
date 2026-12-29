@@ -42,9 +42,14 @@ const header = (h1, lead, pic, extra = '') => `<header><div class="w"><div class
 const failed = `<div class="msg"><p>${'{fail}'}</p><button class="btn" data-do="retry">${'{retry}'}</button></div>`;
 const oops = () => failed.replace('{fail}', t('fail')).replace('{retry}', t('retry'));
 const wait = () => `<p class="msg wait">${t('loading')}</p>`;
-const foot = () => `<footer><div class="w"><div class="sign"><a class="site" href="/" dir="ltr"><svg viewBox="-212 -212 424 424" aria-hidden="true">${petals(11)}</svg>al-quran.it</a><div id="get">${installBtn()}</div></div>
-  <div class="info"><h2>${t('disclaimer')}</h2><p>${t('about').replace(/(QuranEnc|HadeethEnc|IslamHouse)\.com/g, m => `<a href="https://${m.toLowerCase()}" dir="ltr">${m}</a>`)}</p></div>
-  <p class="by-line">${t('developed')} <b><bdi>Touseef Ahmed</bdi></b>, ${t('city')}</p></div></footer>`;
+const foot = () => {
+  const link = (to, k) => `<li><a href="${to}">${t(k)}</a></li>`, from = (k, site) => `<li><span>${k}</span><a href="https://${site.toLowerCase()}" target="_blank" rel="noopener" dir="ltr">${site}</a></li>`;
+  return `<footer><svg class="garden" viewBox="-212 -212 424 424" aria-hidden="true">${petals(38, { r0: 96, len: i => [116, 78][i % 2] })}</svg><div class="w">
+    <div class="sign"><a class="site" href="/" dir="ltr">al-quran.it</a><p>${t('about')}</p><div id="get">${installBtn()}</div></div>
+    <nav aria-label="${t('explore')}"><h2>${t('explore')}</h2><ul class="go-to">${link('/', 'quran')}${link('/library/?t=books', 'books')}${link('/hadith/', 'hadith')}${link('/library/?t=articles', 'articles')}${link('/duas/', 'duas')}${link('/library/?t=audios', 'audios')}${link('/saved/', 'saved')}${link('/library/?t=videos', 'videos')}</ul></nav>
+    <div><h2>${t('disclaimer')}</h2><ul class="origin">${from(t('quran'), 'QuranEnc.com')}${from(t('hadith'), 'HadeethEnc.com')}${from(`${t('duas')}, ${t('library')}`, 'IslamHouse.com')}</ul></div>
+    <p class="maker">${t('developed')} <a href="https://www.touseefahmed.com" target="_blank" rel="noopener"><bdi>Touseef Ahmed</bdi></a><span>${t('city')}</span></p></div></footer>`;
+};
 const installBtn = () => installer ? `<button class="btn" data-do="install">${t('install')}</button>` : '';
 const acts = (id, more = '') => `<div class="act">${more}<button class="ic" data-save="${id}" aria-pressed="${saved.some(x => x.id === id)}" aria-label="${t('save')}">${ICON.save}</button><button class="ic" data-copy="${id}" aria-label="${t('copy')}">${ICON.copy}</button></div>`;
 
