@@ -40,8 +40,16 @@ Plain HTML, CSS and JavaScript modules, with no framework and no build service.
 
 After any change, run `node tools/build.mjs` and commit the result. To try it on your computer, run `python -m http.server 8000` in this folder.
 
+## License
+
+| Part | License |
+|---|---|
+| The code of this site | [MIT](LICENSE) |
+| Quran translations, hadith, duas, books, articles, audio and video | They belong to their publishers and are free under the rules in [CONTENT.md](CONTENT.md) |
+| Fonts | Their own licenses, in [fonts/licenses](fonts/licenses) |
+
 ## Credits
 
-Quran text, translations and Hafs font: [QuranEnc.com](https://quranenc.com). Hadith: [HadeethEnc.com](https://hadeethenc.com). Library: [IslamHouse.com](https://islamhouse.com). Interface fonts: Literata, Albert Sans and Noto Nastaliq Urdu, under the SIL Open Font License.
+Quran text and translations: [QuranEnc.com](https://quranenc.com). Hafs font: King Fahd Glorious Quran Printing Complex. Hadith: [HadeethEnc.com](https://hadeethenc.com). Library: [IslamHouse.com](https://islamhouse.com). Interface fonts: Literata, Albert Sans and Noto Nastaliq Urdu, under the SIL Open Font License.
 
 Built by Touseef Ahmed, [www.touseefahmed.com](https://www.touseefahmed.com)
