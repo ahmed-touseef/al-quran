@@ -283,7 +283,7 @@ document.addEventListener('click', e => {
     if (u.origin === location.origin && !a.target && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.button) { e.preventDefault(); visit(u.pathname + u.search + u.hash) } return }
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.tr) { const at = page.cur; keep('tr', tr = d.tr); if (page.surah && at > 1) history.replaceState(null, '', '#v' + at); render() }
-  else if (d.look || d.city) { if (d.look) { keep('look', look = d.look); $('#q').value = '' } else city = d.city; $$('[data-look]').forEach(x => x.setAttribute('aria-pressed', x.dataset.look === look)); $$('[data-city]').forEach(x => x.setAttribute('aria-pressed', x.dataset.city === city)); list(); const top = $('main').offsetTop - $('#pick').offsetHeight; if (scrollY > top) scrollTo({ top, behavior: 'instant' }) }
+  else if (d.look || d.city) { if (d.look) { keep('look', look = d.look); $('#q').value = '' } else city = d.city; $$('[data-look]').forEach(x => x.setAttribute('aria-pressed', x.dataset.look === look)); $$('[data-city]').forEach(x => x.setAttribute('aria-pressed', x.dataset.city === city)); list(); const top = $('main').offsetTop - $('#pick').offsetHeight - 76; if (scrollY > top) scrollTo({ top, behavior: 'instant' }) }
   else if (d.play) play(d.play);
   else if (d.part) { const v = $('#player'); v.src = d.part; v.play().catch(() => {}); $$('[data-part]').forEach(x => x.setAttribute('aria-pressed', x === b)) }
   else if (d.copy) copy(d.copy);

@@ -1,6 +1,6 @@
 // The liquid pill: its two edges ride separate springs, so it stretches as it travels, with three small drops behind it.
-const calm = matchMedia('(prefers-reduced-motion:reduce)'), H = 52, TOP = 8;
-let L, R, drops, run = 0, last = 0;
+const calm = matchMedia('(prefers-reduced-motion:reduce)'), TOP = 5;
+let H = 48, L, R, drops, run = 0, last = 0;
 const nav = document.getElementById('nav'), blobs = [...nav.querySelectorAll('#goo i')], shine = document.getElementById('shine');
 const spring = x => ({ x, v: 0 }), step = (s, to, k, c, dt) => { s.v += ((to - s.x) * k - s.v * c) * dt; s.x += s.v * dt };
 const target = () => { const b = nav.querySelector('[aria-current]') || nav.querySelector('a'); return [b.offsetLeft + 3, b.offsetLeft + b.offsetWidth - 3] };
@@ -19,7 +19,7 @@ function frame(t) {
   paint();
   if ([L, R, ...drops].every(s => Math.abs(s.v) < 2) && Math.abs(L.x - a) < .3 && Math.abs(R.x - b) < .3) { snap(); run = 0 } else run = requestAnimationFrame(frame);
 }
-export function snap() { const [a, b] = target(); L = spring(a); R = spring(b); drops = [0, 1, 2].map(() => spring((a + b) / 2)); paint() }
+export function snap() { H = nav.clientHeight - TOP * 2; const [a, b] = target(); L = spring(a); R = spring(b); drops = [0, 1, 2].map(() => spring((a + b) / 2)); paint() }
 export function go() {
   if (!L || calm.matches) return snap();
   R.fast = target()[0] > L.x; L.fast = !R.fast;
