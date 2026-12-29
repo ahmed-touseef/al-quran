@@ -18,15 +18,15 @@ const KEY = { en: 'english_rwwad', it: 'italian_rwwad', ur: 'urdu_junagarhi' }, 
 
 // Whole recitations, one file for each surah. `way` is the address that carries the files.
 const VOICES = [
-  { id: 81680, way: 'main/get-item/81680/ar', say: 'vAr', n: 'Mishary Rashid Alafasy', u: 'مشاری راشد العفاسی' },
+  { id: 278480, way: 'main/get-item/278480/ar', say: 'vAr', n: 'Yasser Al Dosari', u: 'یاسر الدوسری' },
   { id: 725265, way: 'main/get-item/725265/ar', say: 'vAr', n: 'Abdul Rahman Al Sudais', u: 'عبدالرحمن السدیس' },
   { id: 453973, way: 'main/get-item/453973/ar', say: 'vAr', n: 'Muhammad Ayyub', u: 'محمد ایوب' },
-  { id: 360189, way: 'main/get-item/360189/ar', say: 'vEn', n: 'Mishary Rashid Alafasy', u: 'مشاری راشد العفاسی' },
+  { id: 243201, way: 'main/get-item/243201/ar', say: 'vEn', n: 'Abdul Basit Abdus Samad', u: 'عبدالباسط عبدالصمد' },
   { id: 293101, way: 'quran/get-recitation/293101/en', say: 'vUr', n: 'Al Sudais, Al Shuraim', u: 'السدیس، الشریم' }];
 
 let ui = load('ui', null) || ({ it: 'it', ur: 'ur' }[navigator.language.slice(0, 2)] ?? 'en');
 if (!TEXT[ui]) ui = 'en';
-let tr = load('tr', ui), size = load('size', 1), voice = load('voice', VOICES[0].id), saved = load('saved2', []), read = load('read', []), last = load('last', null);
+let tr = load('tr', ui), size = load('size', 1), voice = (VOICES.find(v => v.id === load('voice')) ?? VOICES[0]).id, saved = load('saved2', []), read = load('read', []), last = load('last', null);
 let turn = 0, page = {}, toastTimer, installer;
 const t = (k, v = {}) => TEXT[ui][k].replace(/\{(\w)\}/g, (m, x) => v[x] ?? '');
 
@@ -112,7 +112,7 @@ const tools = () => `<div id="tools"><div class="w"><svg id="mini" viewBox="-212
 async function surah(n, me) {
   const s = SURAHS[n - 1], p = n > 1 && SURAHS[n - 2], x = n < 114 && SURAHS[n], shape = petals(s.c);
   page = { surah: n };
-  $('#app').innerHTML = header(`<bdi>${nameOf(s)}</bdi>`, t('surahLead', { i: n, p: t(s.m ? 'madinah' : 'makkah'), n: s.c }), flower(shape + ring(s.a), true), hearBox(n)) + tools() +
+  $('#app').innerHTML = header(`<bdi>${nameOf(s)}</bdi>`, t('surahLead', { i: n, p: t(s.m ? 'madinah' : 'makkah'), n: s.c }), flower(shape + ring(s.a), true), hearBox(n) + `<a class="all" href="/" data-from="${n}">${svg('<path d="M19 12H5M11 6l-6 6 6 6"/>')}<span>${t('allSurahs')}</span></a>`) + tools() +
     `<main class="w"><div id="body">${wait()}</div><div id="pn">${p ? `<a href="/surah/${p.i}/"><small>${t('prev')}</small><bdi>${nameOf(p)}</bdi></a>` : '<span></span>'}${x ? `<a href="/surah/${x.i}/"><small>${t('next')}</small><bdi>${nameOf(x)}</bdi></a>` : ''}</div></main>` + foot();
   $('#mini').innerHTML = shape; page.p1 = $$('#rose .p'); page.p2 = $$('#mini .p');
   reciter().catch(() => {}); // ready before the button is pressed
@@ -293,6 +293,7 @@ const hearBox = n => `<div class="hear"><button class="btn light" data-hear="${n
 async function hear(n) { try { deck.start(sounds.get(String(voice)) ?? await reciter(), n - 1) } catch { say(t('fail')) } }
 document.addEventListener('change', e => { if (e.target.id !== 'voice') return; const old = String(voice), n = +$('[data-hear]').dataset.hear, live = deck.live(old, n - 1);
   keep('voice', voice = +e.target.value); if (live) hear(n); else reciter().catch(() => {}); deck.paint() });
+const LEFT_OUT = /afas[iy]|عفاس/i; // a reciter this site does not carry
 async function audioPage(q, me) {
   const waves = flower(petals(30, { r0: 88, len: i => 34 + 88 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * .6)) }) + ring('التلاوة', 74), true), all = ['en', 'ur', 'it'], l = all.includes(q.get('l')) ? q.get('l') : ui;
   $('#app').innerHTML = header(t('audio'), t('audioLead'), waves) + `<main class="w"><h2>${t('recite')}</h2><ul class="tracks" id="voices">${VOICES.every(v => sounds.has(String(v.id))) ? VOICES.map(v => recording(sounds.get(String(v.id)))).join('') : wait()}</ul>
@@ -300,7 +301,7 @@ async function audioPage(q, me) {
   for (const k of all) get(`${L}/main/sitecontent/${k}/${k}/json`).then(r => { const e = $(`[data-n=${k}]`); if (me === turn && e) e.textContent = r.find(b => b.block_name === 'audios')?.items_count ?? '' }).catch(() => {});
   Promise.allSettled(VOICES.map(v => reciter(v.id))).then(r => { if (me !== turn) return; $('#voices').innerHTML = r.map(x => x.value ? recording(x.value) : '').join('') || oops(); deck.paint() });
   // Italian has a single recording at the source, so the English ones follow it, under their own heading.
-  const more = l === 'it', list = (k, p) => get(`${L}/main/audios/${k}/${k}/${p}/20/json`).then(r => ({ html: (r?.data ?? []).map(recording).join(''), last: r?.links?.pages_number ?? 1 }));
+  const more = l === 'it', list = (k, p) => get(`${L}/main/audios/${k}/${k}/${p}/20/json`).then(r => ({ html: (r?.data ?? []).filter(x => !LEFT_OUT.test(JSON.stringify([x.title, x.prepared_by]))).map(recording).join(''), last: r?.links?.pages_number ?? 1 }));
   await pages(me, async p => { if (!more) return list(l, p); const e = await list('en', p); return p > 1 ? e : { html: (await list('it', 1)).html + `<li class="also"><h3>${t('also')}</h3></li>` + e.html, last: e.last } });
 }
 
@@ -371,7 +372,8 @@ async function copy(id) {
 document.addEventListener('click', e => {
   const a = e.target.closest('a[href]');
   if (a) { const u = new URL(a.getAttribute('href'), location.href);
-    if (u.origin === location.origin && !a.target && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.button) { e.preventDefault(); visit(u.pathname + u.search + u.hash) } return }
+    if (u.origin === location.origin && !a.target && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.button) { e.preventDefault(); visit(u.pathname + u.search + u.hash);
+      if (a.dataset.from) $(`#index a[href="/surah/${a.dataset.from}/"]`)?.scrollIntoView({ block: 'center', behavior: 'instant' }) } return } // back to the same place in the list
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.tr) { const at = page.cur; keep('tr', tr = d.tr); if (page.surah && at > 1) history.replaceState(null, '', '#v' + at); render() }
   else if (d.look || d.city) { if (d.look) { keep('look', look = d.look); $('#q').value = '' } else city = d.city; $$('[data-look]').forEach(x => x.setAttribute('aria-pressed', x.dataset.look === look)); $$('[data-city]').forEach(x => x.setAttribute('aria-pressed', x.dataset.city === city)); list(); const top = $('main').offsetTop - $('#pick').offsetHeight - 76; if (scrollY > top) scrollTo({ top, behavior: 'instant' }) }
