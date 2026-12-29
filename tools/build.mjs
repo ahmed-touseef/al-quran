@@ -17,5 +17,5 @@ page('/saved/', 'Saved | Al-Quran', 'Verses and hadith saved on this device.', '
 put(at('404.html'), read(at('index.html'), 'utf8').replace('<head>', '<head><meta name="robots" content="noindex">'));
 put(at('sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/hadith/', '/duas/', '/audio/', '/library/', ...SURAHS.map(s => `/surah/${s.i}/`)].map(p => `<url><loc>${site}${p}</loc></url>`).join('')}</urlset>\n`);
 put(at('robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${site}/sitemap.xml\n`);
-const h = createHash('sha1'); for (const f of ['css/style.css', 'js/app.js', 'js/api.js', 'js/duas.js', 'js/nav.js', 'js/player.js', 'js/surahs.js', 'js/text.js', 'index.html']) h.update(read(at(f)));
+const h = createHash('sha1'); for (const f of ['css/style.css', 'js/app.js', 'js/api.js', 'js/duas.js', 'js/nav.js', 'js/pick.js', 'js/player.js', 'js/surahs.js', 'js/text.js', 'index.html']) h.update(read(at(f)));
 put(at('sw.js'), read(at('sw.js'), 'utf8').replace(/'site-[^']*'/, `'site-${h.digest('hex').slice(0, 10)}'`));

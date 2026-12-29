@@ -1,4 +1,5 @@
 import { SURAHS, JUZ } from './surahs.js';
+import { picker } from './pick.js';
 import { TEXT } from './text.js';
 import { get, Q, H, L } from './api.js';
 import { chapters, chapterHtml } from './duas.js';
@@ -288,7 +289,7 @@ async function reciter(id = voice) {
   if (files.length !== 114 || !files.every((f, i) => /^https:/.test(f.url) && f.url.slice(f.url.lastIndexOf('/')).includes(String(i + 1).padStart(3, 0)))) throw new Error('incomplete');
   const x = { id: v.id, quran: 1, title: v.n, description: '', prepared_by: [], attachments: files }; sounds.set(String(v.id), x); return x;
 }
-const hearBox = n => `<div class="hear"><button class="btn light" data-hear="${n}"></button><label><span>${t('voice')}</span><select id="voice">${VOICES.map(v => `<option value="${v.id}" ${v.id === voice ? 'selected' : ''}>${voiceName(v)}. ${t(v.say)}</option>`).join('')}</select></label></div>`;
+const hearBox = n => `<div class="hear"><button class="btn light" data-hear="${n}"></button>${picker({ id: 'voice', label: t('voice'), value: voice, items: VOICES.map(v => ({ value: v.id, name: voiceName(v), note: t(v.say) })), icon: svg, mark: `<svg class="tick" viewBox="-100 -100 200 200" aria-hidden="true">${petals(12, { r0: 44, len: () => 52 })}<circle r="56"/><path d="M-24 2l16 17 32-36"/></svg>` })}</div>`;
 async function hear(n) { try { deck.start(sounds.get(String(voice)) ?? await reciter(), n - 1) } catch { say(t('fail')) } }
 document.addEventListener('change', e => { if (e.target.id !== 'voice') return; const old = String(voice), n = +$('[data-hear]').dataset.hear, live = deck.live(old, n - 1);
   keep('voice', voice = +e.target.value); if (live) hear(n); else reciter().catch(() => {}); deck.paint() });
