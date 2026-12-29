@@ -5,6 +5,8 @@ export function player({ t, esc, plain, load, keep, say, clock, icon, petals, by
   const $ = s => document.querySelector(s), box = $('#deck'), reel = new Audio(); reel.preload = 'metadata';
   let now = null, speed = load('speed', 1), heard = load('heard', {}), sliding = false, turn = 0;
   const parts = x => (x.attachments ?? []).filter(isSound);
+  // When a list was cut short, the files it left out count as parts until the whole item arrives.
+  const count = x => { const n = parts(x).length; return n && n + Math.max(0, (x.num_attachments || 0) - x.attachments.length) };
   const name = () => { const p = now.parts[now.i], own = plain(p?.description); return own && own !== now.title ? own : '' };
   const icons = { back: '<path d="M18 6v12l-9-6zM6 6v12"/>', on: '<path d="M6 6v12l9-6zM18 6v12"/>', shut: '<path d="M6 6l12 12M18 6L6 18"/>' };
 
@@ -46,7 +48,7 @@ export function player({ t, esc, plain, load, keep, say, clock, icon, petals, by
     const id = String(x.id), me = ++turn;
     if (now?.id === id && (i === undefined || i === now.i)) return reel.paused ? go() : reel.pause();
     remember(); let at = 0; if (i === undefined) [i, at] = heard[id] ?? [0, 0];
-    const set = y => ({ id, x: y, title: plain(x.title), by: byline(x), parts: parts(y), count: Math.max(parts(y).length, x.num_attachments || 0), i });
+    const set = y => ({ id, x: y, title: plain(x.title), by: byline(x), parts: parts(y), count: count(y), i });
     if (parts(x)[i]) { now = set(x); cue(i, at) }
     if ((x.num_attachments || 0) > (x.attachments ?? []).length) { const y = await whole(x).catch(() => null); if (me !== turn) return;
       if (y) { const n = parts(y); if (now?.id === id) { now.parts = n; now.count = n.length; draw() } else if (n[i]) { now = { ...set(y), count: n.length }; cue(i, at) } }
@@ -68,5 +70,5 @@ export function player({ t, esc, plain, load, keep, say, clock, icon, petals, by
   box.addEventListener('change', e => { if (e.target.id === 'seek') { sliding = false; reel.currentTime = e.target.value / 1000 * reel.duration } });
   box.addEventListener('click', e => { const k = e.target.closest('[data-deck]')?.dataset.deck; if (!k) return;
     if (k === 'play') reel.paused ? go() : reel.pause(); else if (k === 'shut') shut(); else if (k === 'speed') { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; keep('speed', speed); reel.playbackRate = speed; e.target.closest('button').textContent = speed + '×' } else step(k === 'next' ? 1 : -1) });
-  return { start, draw, paint, face, parts, stop: () => reel.pause(), left: id => heard[id] };
+  return { start, count, draw, paint, face, parts, stop: () => reel.pause(), left: id => heard[id] };
 }

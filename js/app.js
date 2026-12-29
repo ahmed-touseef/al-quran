@@ -183,12 +183,12 @@ const sounds = new Map();
 const whole = x => (x.num_attachments || 0) > (x.attachments ?? []).length ? get(`${L}/main/get-item/${+x.id}/${x.source_language || ui}/json`).then(y => { if (!y?.attachments) throw 0; return { ...x, attachments: y.attachments } }) : Promise.resolve(x);
 const partRow = (x, f, i) => `<li><button data-sound="${esc(x.id)}:${i}"><i>${i + 1}</i><span dir="auto">${esc(plain(f.description) || plain(x.title))}</span></button><a href="${safe(f.url)}" target="_blank" rel="noopener" aria-label="${t('open')} ${i + 1}" dir="ltr">${esc(f.size)}</a></li>`;
 function recording(x) {
-  const files = x.attachments ?? [], parts = deck.parts(x), n = Math.max(parts.length, parts.length ? x.num_attachments || 0 : 0), title = plain(x.title), about = plain(x.description), by = byline(x), f = files[0];
+  const files = x.attachments ?? [], parts = deck.parts(x), n = deck.count(x), title = plain(x.title), about = plain(x.description), by = byline(x), f = files[0];
   if (!f) return ''; sounds.set(String(x.id), x);
   const left = deck.left(x.id), other = files.filter(g => !parts.includes(g));
   return `<li class="track" data-id="${esc(x.id)}">${n ? `<button class="pl" data-sound="${esc(x.id)}:">${deck.face(n)}<span class="go"></span></button>` : `<span class="pl none">${deck.face(6)}</span>`}
-    <div class="tx"><h3 dir="auto">${esc(title)}</h3>${by ? `<p class="by" dir="auto">${esc(by)}</p>` : ''}${about && bare(about) !== bare(title) ? `<p class="ab" dir="auto">${esc(about)}</p>` : ''}
-    <p class="meta">${left ? `<span class="left">${t(n > 1 ? 'resume' : 'resume1', { a: left[0] + 1, b: clock(left[1]) })}</span>` : ''}${n === 1 ? `<a href="${safe(parts[0].url)}" target="_blank" rel="noopener">${t('open')} <bdi>${esc(parts[0].extension_type)} ${esc(parts[0].size)}</bdi></a>` : ''}${other.slice(0, 3).map(g => `<a href="${safe(g.url)}" target="_blank" rel="noopener">${t('open')} <bdi>${esc(g.extension_type)} ${esc(g.size)}</bdi></a>`).join('')}${from(x, 'audios')}</p>
+    <div class="tx"><h3 dir="auto">${esc(title)}</h3>${by ? `<p class="by" dir="auto">${esc(by)}</p>` : ''}${bare(about) && bare(about) !== bare(title) ? `<p class="ab" dir="auto">${esc(about)}</p>` : ''}
+    <p class="meta">${left ? `<span class="left">${t(n > 1 ? 'resume' : 'resume1', { a: left[0] + 1, b: clock(left[1]) })}</span>` : ''}${n === 1 ? `<a href="${safe(parts[0].url)}" target="_blank" rel="noopener">${t('open')} <bdi>${esc(parts[0].extension_type)} ${esc(parts[0].size)}</bdi></a>` : ''}${other.slice(0, 3).map(g => `<a href="${safe(g.url)}" target="_blank" rel="noopener">${t('open')} <bdi>${/^link$/i.test(g.extension_type) ? esc(new URL(g.url, location).hostname) : `${esc(g.extension_type)} ${parseFloat(g.size) ? esc(g.size) : ''}`}</bdi></a>`).join('')}${from(x, 'audios')}</p>
     ${n > 1 ? `<details data-parts="${esc(x.id)}"><summary>${t('parts', { n })}</summary><ol class="parts-list"></ol></details>` : ''}</div></li>`;
 }
 document.addEventListener('toggle', async e => { const d = e.target, id = d.dataset?.parts; if (!id || !d.open || d.dataset.full) return; const x = sounds.get(id), ol = d.querySelector('ol'); if (!x) return;
