@@ -1,4 +1,4 @@
-import { SURAHS } from './surahs.js';
+import { SURAHS, JUZ } from './surahs.js';
 import { TEXT } from './text.js';
 import { get, Q, H, L } from './api.js';
 import { go as movePill, snap } from './nav.js';
@@ -50,18 +50,29 @@ const acts = (id, more = '') => `<div class="act">${more}<button class="ic" data
 function home() {
   const max = Math.sqrt(286);
   const pic = flower(petals(114, { r0: 86, len: i => 20 + 100 * Math.sqrt(SURAHS[i].c) / max, href: i => `/surah/${i + 1}/`, label: i => `${i + 1}. ${nameOf(SURAHS[i])}` }) + ring('القرآن', 74), true);
-  $('#app').innerHTML = header('Al-Quran', t('homeLead'), pic, last ? `<a class="btn light" href="/surah/${last.s}/#v${last.a}">${t('go', { s: `<bdi>${nameOf(SURAHS[last.s - 1])}</bdi>`, a: last.a })}</a>` : '') +
-    `<main class="w"><form id="find" role="search"><input id="q" type="search" autocomplete="off" placeholder="${t('find')}" aria-label="${t('find')}"></form>${t('noItalian') && `<p class="soft">${t('noItalian')}</p>`}<ol id="index"></ol></main>` + foot();
+  const quick = [[1, 0], [2, 255], [18, 0], [36, 0], [55, 0], [67, 0]];
+  $('#app').innerHTML = header('Al-Quran', t('homeLead'), pic, last ? `<a class="btn light" href="/surah/${last.s}/#v${last.a}"><span>${t('go', { s: `<bdi>${nameOf(SURAHS[last.s - 1])}</bdi>`, a: last.a })}</span></a>` : '') +
+    `<div id="pick"><div class="w"><form id="find" role="search"><input id="q" type="search" autocomplete="off" placeholder="${t('find')}" aria-label="${t('find')}"></form><div class="seg" role="group">${['surah', 'juz'].map(k => `<button data-look="${k}" aria-pressed="${look === k}">${t(k)}</button>`).join('')}</div></div></div>
+    <main class="w home"><div class="under"><p class="quick"><span>${t('quick')}</span>${quick.map(([s, a]) => `<a href="/surah/${s}/${a ? '#v' + a : ''}">${a ? (ui === 'ur' ? 'آیت الکرسی' : 'Āyat al-Kursī') : `<bdi>${nameOf(SURAHS[s - 1])}</bdi>`}</a>`).join('')}</p><div class="city" role="group">${['all', 'makkah', 'madinah'].map(k => `<button data-city="${k}" aria-pressed="${city === k}">${k === 'all' ? '' : '<i></i>'}${t(k)}</button>`).join('')}</div></div>${t('noItalian') && `<p class="soft">${t('noItalian')}</p>`}<ol id="index"></ol></main>` + foot();
   $$('#rose .p').forEach((p, i) => p.classList.toggle('on', read.includes(i + 1)));
-  const flat = s => s.normalize('NFD').replace(/[\u0300-\u036f‘’'\s-]/g, '').toLowerCase();
-  const list = () => {
-    const q = $('#q').value.trim(), v = q.match(/^(\d+)\s*[:.\s]\s*(\d+)$/), f = flat(q);
-    const hit = SURAHS.filter(s => v ? s.i === +v[1] && +v[2] >= 1 && +v[2] <= s.c : !q || String(s.i) === q || flat(s.n).includes(f) || s.a.includes(q));
-    $('#index').innerHTML = hit.map(s => `<li><a href="/surah/${s.i}/${v ? '#v' + v[2] : ''}"><span class="no">${s.i}</span><span class="nm"><b>${nameOf(s)}</b><small>${v ? t('verseOf', { a: v[2], n: s.c }) : t('verses', { n: s.c })}</small></span>${ui === 'ur' ? '' : `<span class="an" lang="ar" dir="rtl">${s.a}</span>`}</a></li>`).join('') || `<li class="msg">${t('none')}</li>`;
-  };
   $('#q').addEventListener('input', list);
   $('#find').addEventListener('submit', e => { e.preventDefault(); const a = $('#index a'); if (a) visit(a.getAttribute('href')) });
   list();
+}
+const flat = s => s.normalize('NFD').replace(/[\u0300-\u036f‘’'\s-]/g, '').toLowerCase();
+let look = load('look', 'surah'), city = 'all';
+// A small flower for each surah, one petal for each verse up to 40, drawn as a single shape to stay light.
+const bloom = n => { const d = petals(Math.min(n, 40), { r0: 104, len: () => 100 }); return `<svg viewBox="-212 -212 424 424" aria-hidden="true"><path d="${[...d.matchAll(/ d="([^"]+)"/g)].map(m => m[1]).join('')}"/></svg>` };
+const tile = (s, v) => `<li class="${s.m ? 'mad' : ''} ${read.includes(s.i) ? 'read' : ''}"><a href="/surah/${s.i}/${v ? '#v' + v : ''}"><span class="fl">${bloom(s.c)}<b>${s.i}</b></span><span class="nm"><b>${nameOf(s)}</b><small>${v ? t('verseOf', { a: v, n: s.c }) : `${t(s.m ? 'madinah' : 'makkah')}, ${t('verses', { n: s.c })}`}</small></span>${ui === 'ur' ? '' : `<span class="an" lang="ar" dir="rtl">${s.a}</span>`}</a></li>`;
+function juzTile([s, a], i) {
+  const [ns, na] = JUZ[i + 1] ?? [115, 1], es = na > 1 ? ns : ns - 1, ea = na > 1 ? na - 1 : SURAHS[es - 1].c, at = (x, y) => `<bdi>${nameOf(SURAHS[x - 1])}</bdi> ${y}`;
+  return `<li class="juz"><a href="/surah/${s}/${a > 1 ? '#v' + a : ''}"><span class="fl">${bloom(8)}<b>${i + 1}</b></span><span class="nm"><b>${t('juzN', { n: i + 1 })}</b><small>${t('range', { s: at(s, a), e: es === s ? ea : at(es, ea) })}</small></span></a></li>`;
+}
+function list() {
+  const q = $('#q').value.trim(), v = q.match(/^(\d+)\s*[:.\s]\s*(\d+)$/), f = flat(q), juz = look === 'juz' && !q;
+  $('.city').hidden = juz || !!q;
+  const hit = SURAHS.filter(s => v ? s.i === +v[1] && +v[2] >= 1 && +v[2] <= s.c : q ? String(s.i) === q || (f && flat(s.n).includes(f)) || s.a.includes(q) : city === 'all' || !!s.m === (city === 'madinah'));
+  $('#index').innerHTML = juz ? JUZ.map(juzTile).join('') : hit.map(s => tile(s, v && v[2])).join('') || `<li class="msg">${t('none')}</li>`;
 }
 
 const mark = s => esc(s).replace(/\[(\d+)\]/g, (m, d) => `<button class="fn" data-do="note" aria-expanded="false" aria-label="${t('footnote', { n: d })}">${d}</button>`);
@@ -272,6 +283,7 @@ document.addEventListener('click', e => {
     if (u.origin === location.origin && !a.target && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.button) { e.preventDefault(); visit(u.pathname + u.search + u.hash) } return }
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.tr) { const at = page.cur; keep('tr', tr = d.tr); if (page.surah && at > 1) history.replaceState(null, '', '#v' + at); render() }
+  else if (d.look || d.city) { if (d.look) { keep('look', look = d.look); $('#q').value = '' } else city = d.city; $$('[data-look]').forEach(x => x.setAttribute('aria-pressed', x.dataset.look === look)); $$('[data-city]').forEach(x => x.setAttribute('aria-pressed', x.dataset.city === city)); list(); const top = $('main').offsetTop - $('#pick').offsetHeight; if (scrollY > top) scrollTo({ top, behavior: 'instant' }) }
   else if (d.play) play(d.play);
   else if (d.part) { const v = $('#player'); v.src = d.part; v.play().catch(() => {}); $$('[data-part]').forEach(x => x.setAttribute('aria-pressed', x === b)) }
   else if (d.copy) copy(d.copy);
