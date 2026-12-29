@@ -40,7 +40,8 @@ const header = (h1, lead, pic, extra = '') => `<header><div class="w"><div class
 const failed = `<div class="msg"><p>${'{fail}'}</p><button class="btn" data-do="retry">${'{retry}'}</button></div>`;
 const oops = () => failed.replace('{fail}', t('fail')).replace('{retry}', t('retry'));
 const wait = () => `<p class="msg wait">${t('loading')}</p>`;
-const foot = () => `<footer class="w"><p>${t('about').replace(/(QuranEnc|HadeethEnc|IslamHouse)\.com/g, m => `<a href="https://${m.toLowerCase()}" dir="ltr">${m}</a>`)}</p>${installer ? `<button class="btn" data-do="install">${t('install')}</button>` : ''}</footer>`;
+const foot = () => `<footer><div class="w"><h2>${t('disclaimer')}</h2><div><p>${t('about').replace(/(QuranEnc|HadeethEnc|IslamHouse)\.com/g, m => `<a href="https://${m.toLowerCase()}" dir="ltr">${m}</a>`)}</p><dl id="src"></dl><div id="get">${installBtn()}</div></div></div></footer>`;
+const installBtn = () => installer ? `<button class="btn" data-do="install">${t('install')}</button>` : '';
 const acts = (id, more = '') => `<div class="act">${more}<button class="ic" data-save="${id}" aria-pressed="${saved.some(x => x.id === id)}" aria-label="${t('save')}">${ICON.save}</button><button class="ic" data-copy="${id}" aria-label="${t('copy')}">${ICON.copy}</button></div>`;
 
 /* ---------- Quran ---------- */
@@ -70,8 +71,8 @@ const credit = async () => {
   let line = '';
   if (tr !== 'ar') { const m = (await get(`${Q}/translations/list/${tr}`).catch(() => null))?.translations?.find(x => x.key === KEY[tr]);
     page.source = m ? `QuranEnc.com, ${m.title}, version ${m.version}` : 'QuranEnc.com';
-    line = `<p>${t('translation')}: <a href="https://quranenc.com" dir="ltr">QuranEnc.com</a>${m ? `, <bdi>${esc(m.title)}</bdi>, ${t('version')} ${esc(m.version)}` : ''}. ${t('unchanged')}</p>` } else page.source = 'QuranEnc.com';
-  return line + `<p>${t('arabicText')}: <a href="https://quranenc.com" dir="ltr">QuranEnc.com</a></p>`;
+    line = `<div><dt>${t('translation')}</dt><dd><a href="https://quranenc.com" dir="ltr">QuranEnc.com</a>${m ? `, <bdi>${esc(m.title)}</bdi>, ${t('version')} ${esc(m.version)}` : ''}</dd></div>` } else page.source = 'QuranEnc.com';
+  return line + `<div><dt>${t('arabicText')}</dt><dd><a href="https://quranenc.com" dir="ltr">QuranEnc.com</a></dd></div>`;
 };
 
 const tools = () => `<div id="tools"><div class="w"><svg id="mini" viewBox="-212 -212 424 424" aria-hidden="true"></svg><div id="where"></div><div id="lang" role="group" aria-label="${t('translation')}">${[['en', 'English'], ['ur', 'اردو'], ['ar', 'العربية']].map(([k, n]) => `<button data-tr="${k}" lang="${k}" aria-pressed="${tr === k}">${n}</button>`).join('')}</div><button class="ic" data-do="less" aria-label="${t('smaller')}" ${size <= .85 ? 'disabled' : ''}>A</button><button class="ic big" data-do="more" aria-label="${t('larger')}" ${size >= 1.45 ? 'disabled' : ''}>A</button></div></div>`;
@@ -80,7 +81,7 @@ async function surah(n, me) {
   const s = SURAHS[n - 1], p = n > 1 && SURAHS[n - 2], x = n < 114 && SURAHS[n], shape = petals(s.c);
   page = { surah: n };
   $('#app').innerHTML = header(`<bdi>${nameOf(s)}</bdi>`, t('surahLead', { i: n, p: t(s.m ? 'madinah' : 'makkah'), n: s.c }), flower(shape + ring(s.a), true)) + tools() +
-    `<main class="w"><div id="body">${wait()}</div><div id="pn">${p ? `<a href="/surah/${p.i}/"><small>${t('prev')}</small><bdi>${nameOf(p)}</bdi></a>` : '<span></span>'}${x ? `<a href="/surah/${x.i}/"><small>${t('next')}</small><bdi>${nameOf(x)}</bdi></a>` : ''}</div><div id="src"></div></main>` + foot();
+    `<main class="w"><div id="body">${wait()}</div><div id="pn">${p ? `<a href="/surah/${p.i}/"><small>${t('prev')}</small><bdi>${nameOf(p)}</bdi></a>` : '<span></span>'}${x ? `<a href="/surah/${x.i}/"><small>${t('next')}</small><bdi>${nameOf(x)}</bdi></a>` : ''}</div></main>` + foot();
   $('#mini').innerHTML = shape; page.p1 = $$('#rose .p'); page.p2 = $$('#mini .p');
   const verse = +location.hash.slice(2) || 0;
   let data;
@@ -175,7 +176,7 @@ async function library(q, me) {
 /* ---------- Saved ---------- */
 async function savedPage(me) {
   if (!saved.length) { $('#app').innerHTML = `<main class="w narrow"><div class="msg"><h1 class="ht">${t('savedEmpty')}</h1><p>${t('savedHelp')}</p><a class="btn" href="/">${t('toQuran')}</a></div></main>` + foot(); return }
-  $('#app').innerHTML = tools() + `<main class="w"><div id="body">${wait()}</div><div id="src"></div></main>` + foot(); $('#mini').remove();
+  $('#app').innerHTML = tools() + `<main class="w"><div id="body">${wait()}</div></main>` + foot(); $('#mini').remove();
   const V = saved.filter(x => x.id[0] !== 'h'), hs = saved.filter(x => x.id[0] === 'h');
   const got = await Promise.all(V.map(x => { const [s, a] = x.id.split(':'); return get(`${Q}/translation/aya/${KEY[tr] || KEY.en}/${s}/${a}`).then(r => [+s, r.result]).catch(() => null) }));
   if (me !== turn) return; page = { verses: got.filter(Boolean).map(g => g[1]) };
@@ -223,6 +224,6 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('mouseover', e => { const p = e.target.closest?.('[data-tip]'), tip = $('#tip'); if (!p) return tip.classList.remove('on'); tip.textContent = p.dataset.tip; tip.classList.add('on'); const r = p.getBoundingClientRect(); tip.style.left = r.left + r.width / 2 + 'px'; tip.style.top = r.top - 8 + 'px' });
 $('#lng').addEventListener('change', e => { keep('ui', ui = e.target.value); render(); snap() });
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; const f = $('footer'); if (f && !f.querySelector('button')) f.outerHTML = foot() });
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; const g = $('#get'); if (g) g.innerHTML = installBtn() });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
 render();
