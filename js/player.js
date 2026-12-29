@@ -8,6 +8,7 @@ export function player({ t, esc, plain, load, keep, say, clock, icon, petals, by
   // When a list was cut short, the files it left out count as parts until the whole item arrives.
   const count = x => { const n = parts(x).length; return n && n + Math.max(0, (x.num_attachments || 0) - x.attachments.length) };
   const name = () => { const p = now.parts[now.i], own = plain(p?.description); return own && own !== now.title ? own : '' };
+  const brief = s => s.replace(/^.{25,}\[\s*\d+\s*\]\s*(?=\S)/, ''); // "Explanation of ... [ 014 ] Surah Ibrahim" keeps its telling end
   const icons = { back: '<path d="M18 6v12l-9-6zM6 6v12"/>', on: '<path d="M6 6v12l9-6zM18 6v12"/>', shut: '<path d="M6 6l12 12M18 6L6 18"/>' };
 
   function remember() {
@@ -18,7 +19,7 @@ export function player({ t, esc, plain, load, keep, say, clock, icon, petals, by
   function draw() {
     if (!now) { box.classList.remove('on', 'wait'); $('#deck .pl')?.classList.remove('live'); document.body.classList.remove('decked'); box.inert = true; return paint() }
     const sub = [name(), now.count > 1 ? t('partOf', { a: now.i + 1, n: now.count }) : now.by].filter(Boolean).join(', ');
-    box.innerHTML = `<button class="pl" data-deck="play"></button><div class="dt"><b dir="auto">${esc(now.title)}</b><small dir="auto">${esc(sub)}</small></div>
+    box.innerHTML = `<button class="pl" data-deck="play"></button><div class="dt"><b dir="auto" title="${esc(now.title)}">${esc(brief(now.title))}</b><small dir="auto">${esc(sub)}</small></div>
       <div class="bar" dir="ltr"><time id="d1">0:00</time><input id="seek" type="range" min="0" max="1000" value="0" aria-label="${t('position')}"><time id="d2"></time></div>
       <button class="ic prev" data-deck="back" aria-label="${t('prevTrack')}">${icon(icons.back)}</button><button class="ic next" data-deck="next" aria-label="${t('nextTrack')}">${icon(icons.on)}</button>
       <button class="rate" dir="ltr" data-deck="speed" aria-label="${t('speed')}">${speed}×</button><button class="ic shut" data-deck="shut" aria-label="${t('closePlayer')}">${icon(icons.shut)}</button>`;
