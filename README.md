@@ -12,6 +12,7 @@ A calm place to read the Quran in Arabic with English, Italian and Urdu translat
 
 * All 114 surahs in the Hafs font, with footnotes, saved verses and copying with the source
 * A rosette for every surah with one petal per verse, which fills while you read
+* The whole Quran to listen to in five voices: three in Arabic, one with English and one with Urdu
 * Recorded English translation, played verse after verse
 * Hadith by topic in English, Italian and Urdu, with the Arabic text, grade, source and explanation
 * Duas from Hisn al-Muslim, 136 chapters in Arabic with Italian translation and notes. In English and Urdu the source has the book as a PDF, so the site links to it

@@ -11,10 +11,11 @@ page('/', 'Al-Quran: read the Quran in Arabic, English, Italian and Urdu', 'Read
 for (const s of SURAHS) page(`/surah/${s.i}/`, `${s.n}, surah ${s.i} | Al-Quran`, `Surah ${s.n} (${s.a}), ${s.c} verses in Arabic with English, Italian and Urdu translation, footnotes and recorded English translation.`, `<h1>${s.n} <span lang="ar">${s.a}</span></h1><p>Surah ${s.i}, ${s.c} verses.</p>`);
 page('/hadith/', 'Hadith by topic | Al-Quran', 'Authentic hadith by topic with grade, explanation and Arabic text, in English, Italian and Urdu.', '<h1>Hadith</h1>');
 page('/duas/', 'Duas from Hisn al-Muslim | Al-Quran', 'Supplications from the Quran and Sunnah: Hisn al-Muslim in Arabic with Italian translation and notes, and as a book in English and Urdu.', '<h1>Duas</h1>');
+page('/audio/', 'Quran recitation and Islamic lectures | Al-Quran', 'Listen to the whole Quran in Arabic, with English or Urdu, and to lectures in English, Italian and Urdu.', '<h1>Audio</h1>');
 page('/library/', 'Library of books, audio and video | Al-Quran', 'Islamic books, articles, audio and video from IslamHouse.com in English, Italian and Urdu.', '<h1>Library</h1>');
 page('/saved/', 'Saved | Al-Quran', 'Verses and hadith saved on this device.', '<h1>Saved</h1>');
 put(at('404.html'), read(at('index.html'), 'utf8').replace('<head>', '<head><meta name="robots" content="noindex">'));
-put(at('sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/hadith/', '/duas/', '/library/', ...SURAHS.map(s => `/surah/${s.i}/`)].map(p => `<url><loc>${site}${p}</loc></url>`).join('')}</urlset>\n`);
+put(at('sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/hadith/', '/duas/', '/audio/', '/library/', ...SURAHS.map(s => `/surah/${s.i}/`)].map(p => `<url><loc>${site}${p}</loc></url>`).join('')}</urlset>\n`);
 put(at('robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${site}/sitemap.xml\n`);
 const h = createHash('sha1'); for (const f of ['css/style.css', 'js/app.js', 'js/api.js', 'js/duas.js', 'js/nav.js', 'js/player.js', 'js/surahs.js', 'js/text.js', 'index.html']) h.update(read(at(f)));
 put(at('sw.js'), read(at('sw.js'), 'utf8').replace(/'site-[^']*'/, `'site-${h.digest('hex').slice(0, 10)}'`));

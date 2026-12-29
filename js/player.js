@@ -1,7 +1,7 @@
 // The player for library recordings. It lives outside the pages, so it keeps playing while the reader looks around.
 const SOUND = /^(mp3|mp4|m4a|aac|ogg|wav|webm)$/i, SPEEDS = [1, 1.25, 1.5, 2, .75];
 export const isSound = f => SOUND.test(f.extension_type) || /\.(mp3|m4a|mp4|ogg|wav)$/i.test(f.url);
-export function player({ t, esc, plain, load, keep, say, clock, icon, petals, byline, whole, quiet }) {
+export function player({ surah, voiceOf, t, esc, plain, load, keep, say, clock, icon, petals, byline, whole, quiet }) {
   const $ = s => document.querySelector(s), box = $('#deck'), reel = new Audio(); reel.preload = 'metadata';
   let now = null, speed = load('speed', 1), heard = load('heard', {}), sliding = false, turn = 0;
   const parts = x => (x.attachments ?? []).filter(isSound);
@@ -18,19 +18,21 @@ export function player({ t, esc, plain, load, keep, say, clock, icon, petals, by
   }
   function draw() {
     if (!now) { box.classList.remove('on', 'wait'); $('#deck .pl')?.classList.remove('live'); document.body.classList.remove('decked'); box.inert = true; return paint() }
-    const sub = [name(), now.count > 1 ? t('partOf', { a: now.i + 1, n: now.count }) : now.by].filter(Boolean).join(', ');
-    box.innerHTML = `<button class="pl" data-deck="play"></button><div class="dt"><b dir="auto" title="${esc(now.title)}">${esc(brief(now.title))}</b><small dir="auto">${esc(sub)}</small></div>
+    const q = now.x.quran, sub = q ? voiceOf(now.id) : [name(), now.count > 1 ? t('partOf', { a: now.i + 1, n: now.count }) : now.by].filter(Boolean).join(', ');
+    box.innerHTML = `<button class="pl" data-deck="play"></button><div class="dt">${q ? `<b dir="auto"><a href="/surah/${now.i + 1}/">${esc(surah(now.i))}</a></b>` : `<b dir="auto" title="${esc(now.title)}">${esc(brief(now.title))}</b>`}<small dir="auto">${esc(sub)}</small></div>
       <div class="bar" dir="ltr"><time id="d1">0:00</time><input id="seek" type="range" min="0" max="1000" value="0" aria-label="${t('position')}"><time id="d2"></time></div>
       <button class="ic prev" data-deck="back" aria-label="${t('prevTrack')}">${icon(icons.back)}</button><button class="ic next" data-deck="next" aria-label="${t('nextTrack')}">${icon(icons.on)}</button>
       <button class="rate" dir="ltr" data-deck="speed" aria-label="${t('speed')}">${speed}×</button><button class="ic shut" data-deck="shut" aria-label="${t('closePlayer')}">${icon(icons.shut)}</button>`;
     box.classList.add('on'); box.inert = false; box.setAttribute('aria-label', t('player')); document.body.classList.add('decked'); paint(); time();
-    if ('mediaSession' in navigator) { const m = navigator.mediaSession; m.metadata = new MediaMetadata({ title: name() || now.title, artist: now.by || 'IslamHouse.com', album: now.title, artwork: [{ src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' }] });
+    if ('mediaSession' in navigator) { const m = navigator.mediaSession; m.metadata = new MediaMetadata({ title: q ? surah(now.i) : name() || now.title, artist: q ? voiceOf(now.id) : now.by || 'IslamHouse.com', album: q ? 'Al-Quran' : now.title, artwork: [{ src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' }] });
       for (const [k, f] of [['play', go], ['pause', () => reel.pause()], ['previoustrack', () => step(-1)], ['nexttrack', () => step(1)]]) try { m.setActionHandler(k, f) } catch {} }
   }
   const face = n => `<svg class="ro" viewBox="-212 -212 424 424" aria-hidden="true">${petals(Math.max(11, Math.min(n, 24)), { r0: 104, len: () => 100 })}</svg>`;
   function paint() {
     const live = now && !reel.paused, b = $('#deck .pl');
     if (b && now) { b.innerHTML = face(now.count) + icon(live ? '<path d="M9 6v12M15 6v12"/>' : '<path d="M9 6l9 6-9 6z" fill="currentColor"/>'); b.setAttribute('aria-label', t(live ? 'pause' : 'play')); b.classList.toggle('live', live) }
+    const h = $('[data-hear]'), mine = h && now?.x.quran && now.id === $('#voice').value && now.i === h.dataset.hear - 1 && live;
+    if (h) h.innerHTML = icon(mine ? '<path d="M9 6v12M15 6v12"/>' : '<path d="M8 5l11 7-11 7z" fill="currentColor"/>') + `<span>${t(mine ? 'pause' : 'hear')}</span>`;
     document.querySelectorAll('.track').forEach(li => { const on = !!now && li.dataset.id === now.id, a = on && live; li.classList.toggle('on', on); const p = li.querySelector('button.pl'); if (!p) return;
       p.classList.toggle('live', a); p.setAttribute('aria-label', `${t(a ? 'pause' : 'play')}: ${li.querySelector('h3').textContent}`); p.querySelector('.go').innerHTML = icon(a ? '<path d="M9 6v12M15 6v12"/>' : '<path d="M9 6l9 6-9 6z" fill="currentColor"/>');
       li.querySelectorAll('[data-sound]').forEach(x => { if (x !== p) x.setAttribute('aria-current', on && x.dataset.sound === `${now.id}:${now.i}`) }) });
@@ -48,7 +50,7 @@ export function player({ t, esc, plain, load, keep, say, clock, icon, petals, by
   async function start(x, i) {
     const id = String(x.id), me = ++turn;
     if (now?.id === id && (i === undefined || i === now.i)) return reel.paused ? go() : reel.pause();
-    remember(); let at = 0; if (i === undefined) [i, at] = heard[id] ?? [0, 0];
+    remember(); let at = 0; if (i === undefined) [i, at] = heard[id] ?? [0, 0]; else if (x.quran && heard[id]?.[0] === i) at = heard[id][1];
     const set = y => ({ id, x: y, title: plain(x.title), by: byline(x), parts: parts(y), count: count(y), i });
     if (parts(x)[i]) { now = set(x); cue(i, at) }
     if ((x.num_attachments || 0) > (x.attachments ?? []).length) { const y = await whole(x).catch(() => null); if (me !== turn) return;
@@ -71,5 +73,5 @@ export function player({ t, esc, plain, load, keep, say, clock, icon, petals, by
   box.addEventListener('change', e => { if (e.target.id === 'seek') { sliding = false; reel.currentTime = e.target.value / 1000 * reel.duration } });
   box.addEventListener('click', e => { const k = e.target.closest('[data-deck]')?.dataset.deck; if (!k) return;
     if (k === 'play') reel.paused ? go() : reel.pause(); else if (k === 'shut') shut(); else if (k === 'speed') { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; keep('speed', speed); reel.playbackRate = speed; e.target.closest('button').textContent = speed + '×' } else step(k === 'next' ? 1 : -1) });
-  return { start, count, draw, paint, face, parts, stop: () => reel.pause(), left: id => heard[id] };
+  return { start, live: (id, i) => !!now && now.id === id && now.i === i && !reel.paused, count, draw, paint, face, parts, stop: () => reel.pause(), left: id => heard[id] };
 }

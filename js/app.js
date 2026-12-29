@@ -15,9 +15,17 @@ const digits = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 const BISMILLAH = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
 const KEY = { en: 'english_rwwad', it: 'italian_rwwad', ur: 'urdu_junagarhi' }, VOICE = 'https://d.quranenc.com/data/audio/english_rwwad/';
 
+// Whole recitations, one file for each surah. `way` is the address that carries the files.
+const VOICES = [
+  { id: 81680, way: 'main/get-item/81680/ar', say: 'vAr', n: 'Mishary Rashid Alafasy', u: 'مشاری راشد العفاسی' },
+  { id: 725265, way: 'main/get-item/725265/ar', say: 'vAr', n: 'Abdul Rahman Al Sudais', u: 'عبدالرحمن السدیس' },
+  { id: 453973, way: 'main/get-item/453973/ar', say: 'vAr', n: 'Muhammad Ayyub', u: 'محمد ایوب' },
+  { id: 360189, way: 'main/get-item/360189/ar', say: 'vEn', n: 'Mishary Rashid Alafasy', u: 'مشاری راشد العفاسی' },
+  { id: 293101, way: 'quran/get-recitation/293101/en', say: 'vUr', n: 'Al Sudais, Al Shuraim', u: 'السدیس، الشریم' }];
+
 let ui = load('ui', null) || ({ it: 'it', ur: 'ur' }[navigator.language.slice(0, 2)] ?? 'en');
 if (!TEXT[ui]) ui = 'en';
-let tr = load('tr', ui), size = load('size', 1), saved = load('saved2', []), read = load('read', []), last = load('last', null);
+let tr = load('tr', ui), size = load('size', 1), voice = load('voice', VOICES[0].id), saved = load('saved2', []), read = load('read', []), last = load('last', null);
 let turn = 0, page = {}, toastTimer, installer;
 const t = (k, v = {}) => TEXT[ui][k].replace(/\{(\w)\}/g, (m, x) => v[x] ?? '');
 
@@ -46,7 +54,7 @@ const foot = () => {
   const link = (to, k) => `<li><a href="${to}">${t(k)}</a></li>`, from = (k, site) => `<li><span>${k}</span><a href="https://${site.toLowerCase()}" target="_blank" rel="noopener" dir="ltr">${site}</a></li>`;
   return `<footer><svg class="garden" viewBox="-212 -212 424 424" aria-hidden="true">${petals(38, { r0: 96, len: i => [116, 78][i % 2] })}</svg><div class="w">
     <div class="sign"><a class="site" href="/" dir="ltr">al-quran.it</a><p>${t('about')}</p><div id="get">${installBtn()}</div></div>
-    <nav aria-label="${t('explore')}"><h2>${t('explore')}</h2><ul class="go-to">${link('/', 'quran')}${link('/library/?t=books', 'books')}${link('/hadith/', 'hadith')}${link('/library/?t=articles', 'articles')}${link('/duas/', 'duas')}${link('/library/?t=audios', 'audios')}${link('/saved/', 'saved')}${link('/library/?t=videos', 'videos')}</ul></nav>
+    <nav aria-label="${t('explore')}"><h2>${t('explore')}</h2><ul class="go-to">${link('/', 'quran')}${link('/library/?t=books', 'books')}${link('/hadith/', 'hadith')}${link('/library/?t=articles', 'articles')}${link('/duas/', 'duas')}${link('/audio/', 'audio')}${link('/saved/', 'saved')}${link('/library/?t=videos', 'videos')}</ul></nav>
     <div><h2>${t('disclaimer')}</h2><ul class="origin">${from(t('quran'), 'QuranEnc.com')}${from(t('hadith'), 'HadeethEnc.com')}${from(`${t('duas')}, ${t('library')}`, 'IslamHouse.com')}</ul></div>
     <p class="maker">${t('developed')} <a href="https://www.touseefahmed.com" target="_blank" rel="noopener"><bdi>Touseef Ahmed</bdi></a><span>${t('city')}</span></p></div></footer>`;
 };
@@ -103,9 +111,10 @@ const tools = () => `<div id="tools"><div class="w"><svg id="mini" viewBox="-212
 async function surah(n, me) {
   const s = SURAHS[n - 1], p = n > 1 && SURAHS[n - 2], x = n < 114 && SURAHS[n], shape = petals(s.c);
   page = { surah: n };
-  $('#app').innerHTML = header(`<bdi>${nameOf(s)}</bdi>`, t('surahLead', { i: n, p: t(s.m ? 'madinah' : 'makkah'), n: s.c }), flower(shape + ring(s.a), true)) + tools() +
+  $('#app').innerHTML = header(`<bdi>${nameOf(s)}</bdi>`, t('surahLead', { i: n, p: t(s.m ? 'madinah' : 'makkah'), n: s.c }), flower(shape + ring(s.a), true), hearBox(n)) + tools() +
     `<main class="w"><div id="body">${wait()}</div><div id="pn">${p ? `<a href="/surah/${p.i}/"><small>${t('prev')}</small><bdi>${nameOf(p)}</bdi></a>` : '<span></span>'}${x ? `<a href="/surah/${x.i}/"><small>${t('next')}</small><bdi>${nameOf(x)}</bdi></a>` : ''}</div></main>` + foot();
   $('#mini').innerHTML = shape; page.p1 = $$('#rose .p'); page.p2 = $$('#mini .p');
+  reciter().catch(() => {}); // ready before the button is pressed
   const verse = +location.hash.slice(2) || 0;
   let data;
   try { data = (await get(`${Q}/translation/sura/${KEY[tr] || KEY.en}/${n}`)).result; if (!data?.length) throw 0 } catch { if (me === turn) $('#body').innerHTML = oops(); return }
@@ -180,27 +189,27 @@ async function pages(me, fetchPage) {
 }
 
 /* ---------- Library ---------- */
-const TYPES = ['books', 'articles', 'audios', 'videos'];
+const TYPES = ['books', 'articles', 'audios', 'videos'], shelf = k => k === 'audios' ? '/audio/' : `/library/?t=${k}`;
 const safe = u => /^https:\/\//.test(u) ? esc(u) : '#';
 /* Recordings: one row each, with the parts of a series folded under it */
 const sounds = new Map();
 // Lists carry only the first ten files of an item. The whole item has them all.
 const whole = x => (x.num_attachments || 0) > (x.attachments ?? []).length ? get(`${L}/main/get-item/${+x.id}/${x.source_language || ui}/json`).then(y => { if (!y?.attachments) throw 0; return { ...x, attachments: y.attachments } }) : Promise.resolve(x);
-const partRow = (x, f, i) => `<li><button data-sound="${esc(x.id)}:${i}"><i>${i + 1}</i><span dir="auto">${esc(plain(f.description) || plain(x.title))}</span></button><a href="${safe(f.url)}" target="_blank" rel="noopener" aria-label="${t('open')} ${i + 1}" dir="ltr">${esc(f.size)}</a></li>`;
+const partRow = (x, f, i) => `<li><button data-sound="${esc(x.id)}:${i}"><i>${i + 1}</i><span dir="auto">${esc(x.quran ? `${nameOf(SURAHS[i])}` : plain(f.description) || plain(x.title))}</span></button><a href="${safe(f.url)}" target="_blank" rel="noopener" aria-label="${t('open')} ${i + 1}" dir="ltr">${esc(f.size)}</a></li>`;
 function recording(x) {
-  const files = x.attachments ?? [], parts = deck.parts(x), n = deck.count(x), title = plain(x.title), about = plain(x.description), by = byline(x), f = files[0];
+  const files = x.attachments ?? [], parts = deck.parts(x), n = deck.count(x), v = x.quran && VOICES.find(y => y.id === x.id), title = v ? voiceName(v) : plain(x.title), about = plain(x.description), by = v ? t(v.say) : byline(x), f = files[0];
   if (!f) return ''; sounds.set(String(x.id), x);
   const left = deck.left(x.id), other = files.filter(g => !parts.includes(g));
   return `<li class="track" data-id="${esc(x.id)}">${n ? `<button class="pl" data-sound="${esc(x.id)}:">${deck.face(n)}<span class="go"></span></button>` : `<span class="pl none">${deck.face(6)}</span>`}
     <div class="tx"><h3 dir="auto">${esc(title)}</h3>${by ? `<p class="by" dir="auto">${esc(by)}</p>` : ''}${bare(about) && bare(about) !== bare(title) ? `<p class="ab" dir="auto">${esc(about)}</p>` : ''}
-    <p class="meta">${left ? `<span class="left">${t(n > 1 ? 'resume' : 'resume1', { a: left[0] + 1, b: clock(left[1]) })}</span>` : ''}${n === 1 ? `<a href="${safe(parts[0].url)}" target="_blank" rel="noopener">${t('open')} <bdi>${esc(parts[0].extension_type)} ${esc(parts[0].size)}</bdi></a>` : ''}${other.slice(0, 3).map(g => `<a href="${safe(g.url)}" target="_blank" rel="noopener">${t('open')} <bdi>${/^link$/i.test(g.extension_type) ? esc(new URL(g.url, location).hostname) : `${esc(g.extension_type)} ${parseFloat(g.size) ? esc(g.size) : ''}`}</bdi></a>`).join('')}${from(x, 'audios')}</p>
-    ${n > 1 ? `<details data-parts="${esc(x.id)}"><summary>${t('parts', { n })}</summary><ol class="parts-list"></ol></details>` : ''}</div></li>`;
+    <p class="meta">${left ? `<span class="left">${x.quran ? `${nameOf(SURAHS[left[0]])} <bdi>${clock(left[1])}</bdi>` : t(n > 1 ? 'resume' : 'resume1', { a: left[0] + 1, b: clock(left[1]) })}</span>` : ''}${n === 1 ? `<a href="${safe(parts[0].url)}" target="_blank" rel="noopener">${t('open')} <bdi>${esc(parts[0].extension_type)} ${esc(parts[0].size)}</bdi></a>` : ''}${other.slice(0, 3).map(g => `<a href="${safe(g.url)}" target="_blank" rel="noopener">${t('open')} <bdi>${/^link$/i.test(g.extension_type) ? esc(new URL(g.url, location).hostname) : `${esc(g.extension_type)} ${parseFloat(g.size) ? esc(g.size) : ''}`}</bdi></a>`).join('')}${x.quran ? fromVoice(x.id) : from(x, 'audios')}</p>
+    ${n > 1 ? `<details data-parts="${esc(x.id)}"><summary>${t(x.quran ? 'surahs' : 'parts', { n })}</summary><ol class="parts-list"></ol></details>` : ''}</div></li>`;
 }
 document.addEventListener('toggle', async e => { const d = e.target, id = d.dataset?.parts; if (!id || !d.open || d.dataset.full) return; const x = sounds.get(id), ol = d.querySelector('ol'); if (!x) return;
   const show = y => { ol.innerHTML = deck.parts(y).map((f, i) => partRow(y, f, i)).join(''); deck.paint() }; show(x);
   try { const y = await whole(x); sounds.set(id, y); d.dataset.full = 1; if (y !== x) show(y) } catch { say(t('fail')) } }, true);
 /* Videos: a grid of pictures and titles, and a page to watch one */
-const from = (x, type) => `<a class="from" href="https://islamhouse.com/${ui}/${type}/${+x.id || ''}/" target="_blank" rel="noopener">${t('source')}: <bdi>IslamHouse.com</bdi></a>`; // the page of the item, as IslamHouse asks
+const from = (x, type) => `<a class="from" href="https://islamhouse.com/${x.source_language || ui}/${type}/${+x.id || ''}/" target="_blank" rel="noopener">${t('source')}: <bdi>IslamHouse.com</bdi></a>`; // the page of the item, as IslamHouse asks
 const isVideo = f => /mp4/i.test(f.extension_type) || /\.mp4$/i.test(f.url);
 const byline = x => [...new Set((x.prepared_by ?? []).filter(p => p.title && p.kind !== 'source' && p.kind !== 'reviewer').map(p => p.title))].join(', ');
 const known = new Map(); // videos already listed, so the watch page opens at once
@@ -259,15 +268,39 @@ async function watch(id, me) {
 }
 
 async function library(q, me) {
-  const type = TYPES.includes(q.get('t')) ? q.get('t') : 'books', videos = type === 'videos', grid = type !== 'audios', draw = { books: book, articles: article, audios: recording, videos: card }[type];
+  const type = TYPES.includes(q.get('t')) ? q.get('t') : 'books', videos = type === 'videos', draw = { books: book, articles: article, videos: card }[type];
   if (videos && q.get('v')) return watch(q.get('v'), me);
   // Twenty four pages in four groups, one group for each part of the library; the open one is white.
-  const shelves = flower(petals(24, { r0: 90, len: i => [62, 88, 116, 116, 88, 62][i % 6], href: i => `/library/?t=${TYPES[i / 6 | 0]}`, label: i => t(TYPES[i / 6 | 0]) }) + ring('المكتبة', 76), true);
+  const shelves = flower(petals(24, { r0: 90, len: i => [62, 88, 116, 116, 88, 62][i % 6], href: i => shelf(TYPES[i / 6 | 0]), label: i => t(TYPES[i / 6 | 0]) }) + ring('المكتبة', 76), true);
   $('#app').innerHTML = header(t('library'), t('libraryLead'), shelves) +
-    `<main class="w wide"><div class="tabs">${TYPES.map(k => `<a href="/library/?t=${k}" ${k === type ? 'aria-current="page"' : ''}>${t(k)} <span data-count="${k}"></span></a>`).join('')}</div><ul class="${grid ? 'cards' : 'tracks'} ${type === 'books' ? 'shelf' : ''}" id="rows"></ul><div id="moreBox"></div></main>` + foot();
+    `<main class="w wide"><div class="tabs">${TYPES.map(k => `<a href="${shelf(k)}" ${k === type ? 'aria-current="page"' : ''}>${t(k)} <span data-count="${k}"></span></a>`).join('')}</div><ul class="cards ${type === 'books' ? 'shelf' : ''}" id="rows"></ul><div id="moreBox"></div></main>` + foot();
   $$('#rose .p').forEach((p, i) => p.classList.toggle('now', TYPES[i / 6 | 0] === type));
   get(`${L}/main/sitecontent/${ui}/${ui}/json`).then(r => { if (me === turn && Array.isArray(r)) r.forEach(b => { const e = $(`[data-count=${b.block_name}]`); if (e) e.textContent = b.items_count }) }).catch(() => {});
-  await pages(me, p => (videos ? videoPage(p) : get(`${L}/main/${type}/${ui}/${ui}/${p}/${grid ? 24 : 20}/json`)).then(r => ({ html: (r?.data ?? []).map(draw).join(''), last: r?.links?.pages_number ?? 1 })));
+  await pages(me, p => (videos ? videoPage(p) : get(`${L}/main/${type}/${ui}/${ui}/${p}/24/json`)).then(r => ({ html: (r?.data ?? []).map(draw).join(''), last: r?.links?.pages_number ?? 1 })));
+}
+
+/* ---------- Audio ---------- */
+const voiceName = v => ui === 'ur' ? v.u : v.n, fromVoice = id => `<a class="from" href="https://islamhouse.com/ar/quran/${id}/" target="_blank" rel="noopener">${t('source')}: <bdi>IslamHouse.com</bdi></a>`;
+// The files of one voice. They are used only when there is one for every surah, in order.
+async function reciter(id = voice) {
+  const v = VOICES.find(x => x.id === id) ?? VOICES[0], kept = sounds.get(String(v.id)); if (kept) return kept;
+  const files = (await get(`${L}/${v.way}/json`))?.attachments ?? [];
+  if (files.length !== 114 || !files.every((f, i) => /^https:/.test(f.url) && f.url.slice(f.url.lastIndexOf('/')).includes(String(i + 1).padStart(3, 0)))) throw new Error('incomplete');
+  const x = { id: v.id, quran: 1, title: v.n, description: '', prepared_by: [], attachments: files }; sounds.set(String(v.id), x); return x;
+}
+const hearBox = n => `<div class="hear"><button class="btn light" data-hear="${n}"></button><label><span>${t('voice')}</span><select id="voice">${VOICES.map(v => `<option value="${v.id}" ${v.id === voice ? 'selected' : ''}>${voiceName(v)}. ${t(v.say)}</option>`).join('')}</select></label></div>`;
+async function hear(n) { try { deck.start(sounds.get(String(voice)) ?? await reciter(), n - 1) } catch { say(t('fail')) } }
+document.addEventListener('change', e => { if (e.target.id !== 'voice') return; const old = String(voice), n = +$('[data-hear]').dataset.hear, live = deck.live(old, n - 1);
+  keep('voice', voice = +e.target.value); if (live) hear(n); else reciter().catch(() => {}); deck.paint() });
+async function audioPage(q, me) {
+  const waves = flower(petals(30, { r0: 88, len: i => 34 + 88 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * .6)) }) + ring('التلاوة', 74), true), all = ['en', 'ur', 'it'], l = all.includes(q.get('l')) ? q.get('l') : ui;
+  $('#app').innerHTML = header(t('audio'), t('audioLead'), waves) + `<main class="w"><h2>${t('recite')}</h2><ul class="tracks" id="voices">${VOICES.every(v => sounds.has(String(v.id))) ? VOICES.map(v => recording(sounds.get(String(v.id)))).join('') : wait()}</ul>
+    <div class="split"><h2>${t('talks')}</h2><div class="seg">${[['en', 'English'], ['ur', 'اردو'], ['it', 'Italiano']].map(([k, n]) => `<a href="/audio/?l=${k}" ${k === l ? 'aria-current="page"' : ''}><span lang="${k}">${n}</span> <small data-n="${k}"></small></a>`).join('')}</div></div><ul class="tracks" id="rows"></ul><div id="moreBox"></div></main>` + foot();
+  for (const k of all) get(`${L}/main/sitecontent/${k}/${k}/json`).then(r => { const e = $(`[data-n=${k}]`); if (me === turn && e) e.textContent = r.find(b => b.block_name === 'audios')?.items_count ?? '' }).catch(() => {});
+  Promise.allSettled(VOICES.map(v => reciter(v.id))).then(r => { if (me !== turn) return; $('#voices').innerHTML = r.map(x => x.value ? recording(x.value) : '').join('') || oops(); deck.paint() });
+  // Italian has a single recording at the source, so the English ones follow it, under their own heading.
+  const more = l === 'it', list = (k, p) => get(`${L}/main/audios/${k}/${k}/${p}/20/json`).then(r => ({ html: (r?.data ?? []).map(recording).join(''), last: r?.links?.pages_number ?? 1 }));
+  await pages(me, async p => { if (!more) return list(l, p); const e = await list('en', p); return p > 1 ? e : { html: (await list('it', 1)).html + `<li class="also"><h3>${t('also')}</h3></li>` + e.html, last: e.last } });
 }
 
 /* ---------- Duas ---------- */
@@ -305,23 +338,25 @@ async function savedPage(me) {
   if (V.length) credit(me);
 }
 
-const deck = player({ t, esc, plain, load, keep, say, clock, icon: svg, petals, byline, whole, quiet: () => { play(null); $$('video').forEach(v => v.muted || v.pause()) } });
+const deck = player({ surah: i => nameOf(SURAHS[i]), voiceOf: id => { const v = VOICES.find(x => x.id === +id); return v ? `${voiceName(v)}. ${t(v.say)}` : '' }, t, esc, plain, load, keep, say, clock, icon: svg, petals, byline, whole, quiet: () => { play(null); $$('video').forEach(v => v.muted || v.pause()) } });
 
 /* ---------- Pages and clicks ---------- */
-const place = p => p.startsWith('/hadith') ? 'hadith' : p.startsWith('/library') ? 'library' : p.startsWith('/duas') ? 'duas' : p.startsWith('/saved') ? 'saved' : 'quran';
+const place = p => p.startsWith('/hadith') ? 'hadith' : p.startsWith('/library') ? 'library' : p.startsWith('/audio') ? 'audio' : p.startsWith('/duas') ? 'duas' : p.startsWith('/saved') ? 'saved' : 'quran';
 function render() {
+  if (location.pathname.startsWith('/library') && /[?&]t=audios\b/.test(location.search)) history.replaceState(null, '', '/audio/'); // the old address
   const me = ++turn, path = location.pathname, q = new URLSearchParams(location.search), sec = place(path), n = +path.match(/^\/surah\/(\d+)/)?.[1];
   page = {}; play(null); $$('video').forEach(v => { v.pause(); v.removeAttribute('src'); v.load() }); watcher.disconnect();
   root.lang = ui; root.dir = TEXT[ui].dir; document.body.dataset.sec = sec; root.style.setProperty('--s', size);
-  $('#lng').value = ui; $('#lng').setAttribute('aria-label', t('language')); $('#mode').setAttribute('aria-label', t('theme'));
+  $('#lng').value = ui; $('#lng').setAttribute('aria-label', t('language')); $('#mode').setAttribute('aria-label', t('theme')); $('#keepers').setAttribute('aria-label', t('saved'));
   $$('#nav a').forEach(a => { a.lastElementChild.textContent = t(a.dataset.v); a.dataset.v === sec ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current') });
   document.title = n >= 1 && n <= 114 ? `${SURAHS[n - 1].n}, surah ${n} | Al-Quran` : sec === 'quran' ? 'Al-Quran' : `${t(sec)} | Al-Quran`;
-  if (sec === 'hadith') hadith(q, me); else if (sec === 'library') library(q, me); else if (sec === 'duas') duas(q, me); else if (sec === 'saved') savedPage(me); else if (n >= 1 && n <= 114) surah(n, me); else home();
+  if (sec === 'hadith') hadith(q, me); else if (sec === 'library') library(q, me); else if (sec === 'audio') audioPage(q, me); else if (sec === 'duas') duas(q, me); else if (sec === 'saved') savedPage(me); else if (n >= 1 && n <= 114) surah(n, me); else home();
   movePill(); deck.draw();
 }
 function visit(url) {
-  const tabs = $('.tabs'), stay = tabs && url.startsWith('/library/?t=') && !url.includes('v=') ? Math.min(scrollY, tabs.getBoundingClientRect().top + scrollY - $('#top').getBoundingClientRect().bottom - 8) : 0; // switching library tabs keeps the tabs in view
-  history.pushState(null, '', url); if (!location.hash && !stay) scrollTo({ top: 0, behavior: 'instant' }); render(); if (stay) scrollTo({ top: stay, behavior: 'instant' });
+  // Changing the tab leaves the tabs where they are on the screen.
+  const find = () => $('.tabs, .split'), top = () => find().getBoundingClientRect().top, stay = find() && /^\/(library\/\?t=|audio\/\?l=)/.test(url) && !url.includes('v='), was = stay && Math.max(top(), $('#top').getBoundingClientRect().bottom + 8);
+  history.pushState(null, '', url); if (!location.hash && !stay) scrollTo({ top: 0, behavior: 'instant' }); render(); if (stay && find()) scrollBy({ top: top() - was, behavior: 'instant' });
 }
 addEventListener('popstate', render);
 
@@ -340,6 +375,7 @@ document.addEventListener('click', e => {
   if (d.tr) { const at = page.cur; keep('tr', tr = d.tr); if (page.surah && at > 1) history.replaceState(null, '', '#v' + at); render() }
   else if (d.look || d.city) { if (d.look) { keep('look', look = d.look); $('#q').value = '' } else city = d.city; $$('[data-look]').forEach(x => x.setAttribute('aria-pressed', x.dataset.look === look)); $$('[data-city]').forEach(x => x.setAttribute('aria-pressed', x.dataset.city === city)); list(); const top = $('main').offsetTop - $('#pick').offsetHeight - 76; if (scrollY > top) scrollTo({ top, behavior: 'instant' }) }
   else if (d.play) play(d.play);
+  else if (d.hear) hear(+d.hear);
   else if (d.sound) { const [id, i] = d.sound.split(':'), x = sounds.get(id); if (x) deck.start(x, i === '' ? undefined : +i) }
   else if (d.part) { const v = $('#player'); v.src = d.part; v.play().catch(() => {}); $$('[data-part]').forEach(x => x.setAttribute('aria-pressed', x === b)) }
   else if (d.copy) copy(d.copy);
