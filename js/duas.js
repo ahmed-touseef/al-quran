@@ -22,6 +22,8 @@ function blocks(node, out = []) {
   }
   return out;
 }
+// The source puts the Arabic title of a chapter just above its Italian heading, so it would end the chapter before: "3 ـ دعاء لبس الثوب الجديد".
+const isArabicTitle = s => isArabic(s) && !/\(\(|\ufd3f|\ufd3e/.test(s) && s.replace(/[\u064b-\u0652\u0640\s]/g, '').length < 110 && /^\s*\d+\s*[\u0640-]|\u0640{2}/.test(s);
 export function chapters(html) {
   const list = [], notes = {}; let now = null, note = null;
   for (const b of blocks(new DOMParser().parseFromString(html, 'text/html').body)) {
@@ -31,7 +33,8 @@ export function chapters(html) {
       note = null; if (b.tagName === 'H1') { now = null; continue }
       const calls = [...b.querySelectorAll('a')].map(noteOf).filter(Boolean), title = b.cloneNode(true);
       title.querySelectorAll('a[href^="#note_"]').forEach(a => a.remove());
-      list.push(now = { title: title.textContent.replace(/\s+/g, ' ').trim(), calls, body: [] });
+      const before = now?.body.at(-1), moved = before && isArabicTitle(before.textContent) ? [now.body.pop()] : [];
+      list.push(now = { title: title.textContent.replace(/\s+/g, ' ').trim(), calls, body: moved });
     } else if (note) notes[note].push(b); else now?.body.push(b);
   }
   return { list, notes };
