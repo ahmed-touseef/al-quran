@@ -200,11 +200,12 @@ function article(x, i) {
 }
 
 // Books: the drawn cover is always there, and the real one covers it once it has loaded.
+const widest = s => Math.max(5, ...s.split(/[\s-]+/).map(w => [...w].reduce((n, c) => n + (/\p{Lu}/u.test(c) ? .78 : .58), 0))); // width of the longest word, in ems
 function book(x, i) {
   const files = x.attachments ?? [], f = files[0], title = plain(x.title), by = byline(x), n = +x.id || 0;
   if (!f) return '';
   const kind = f => `<bdi>${esc(f.extension_type)}${parseFloat(f.size) ? ' ' + esc(f.size) : ''}</bdi>`, long = title.length > 90 ? 'xl' : title.length > 45 ? 'l' : '';
-  return `<li class="card book"><a href="${safe(f.url)}" target="_blank" rel="noopener"><span class="jacket c${i % 4} ${long}" aria-hidden="true"><span dir="auto">${esc(title)}</span><svg viewBox="-212 -212 424 424">${petals(6 + n % 7, { r0: 60, len: () => 150 })}</svg>${x.image ? `<img src="${safe(x.image)}" alt="" loading="lazy">` : ''}</span><b dir="auto">${esc(title)}</b>${by ? `<small>${esc(by)}</small>` : ''}<span class="kind"><u>${t('open')}</u> ${kind(f)}</span></a>${files.length > 1 ? `<details><summary>${t('files', { n: files.length })}</summary>${files.map(g => `<a class="file" href="${safe(g.url)}" target="_blank" rel="noopener"><span>${esc(plain(g.description)) || t('open')}</span> ${kind(g)}</a>`).join('')}</details>` : ''}</li>`;
+  return `<li class="card book"><a href="${safe(f.url)}" target="_blank" rel="noopener"><span class="jacket c${i % 4} ${long}" aria-hidden="true"><span dir="auto" style="--w:${widest(title).toFixed(1)}">${esc(title)}</span><svg viewBox="-212 -212 424 424">${petals(6 + n % 7, { r0: 60, len: () => 150 })}</svg>${x.image ? `<img src="${safe(x.image)}" alt="" loading="lazy">` : ''}</span><b dir="auto">${esc(title)}</b>${by ? `<small>${esc(by)}</small>` : ''}<span class="kind"><u>${t('open')}</u> ${kind(f)}</span></a>${files.length > 1 ? `<details><summary>${t('files', { n: files.length })}</summary>${files.map(g => `<a class="file" href="${safe(g.url)}" target="_blank" rel="noopener"><span>${esc(plain(g.description)) || t('open')}</span> ${kind(g)}</a>`).join('')}</details>` : ''}</li>`;
 }
 document.addEventListener('load', e => { const m = e.target; if (m.matches?.('.jacket img')) m.naturalWidth > m.naturalHeight * 1.1 ? m.remove() : m.classList.add('on') }, true);
 
