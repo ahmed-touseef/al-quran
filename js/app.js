@@ -153,7 +153,7 @@ async function hadith(q, me) {
 }
 async function pages(me, fetchPage) {
   let p = 1; const next = async () => { $('#moreBox').innerHTML = wait(); let r; try { r = await fetchPage(p) } catch { if (me === turn) $('#moreBox').innerHTML = `<button class="btn" data-do="page">${t('retry')}</button>`; return }
-    if (me !== turn) return; $('#rows').insertAdjacentHTML('beforeend', r.html); $('#moreBox').innerHTML = p < r.last ? `<button class="btn" data-do="page">${t('more')}</button>` : r.html || p > 1 ? '' : `<p class="msg">${t('empty')}</p>`; p++ };
+    if (me !== turn) return; $('#rows').insertAdjacentHTML('beforeend', r.html); watchCards(); $('#moreBox').innerHTML = p < r.last ? `<button class="btn" data-do="page">${t('more')}</button>` : r.html || p > 1 ? '' : `<p class="msg">${t('empty')}</p>`; p++ };
   page.next = next; await next();
 }
 
@@ -166,13 +166,54 @@ function item(x) {
     return (e === 'MP3' ? `<audio controls preload="none" src="${safe(f.url)}"></audio>` : e === 'MP4' ? `<video controls preload="none" ${x.image ? `poster="${safe(x.image)}"` : ''} src="${safe(f.url)}"></video>` : '') + `<a class="file" href="${safe(f.url)}" target="_blank" rel="noopener"><span>${files.length > 1 && f.description ? esc(plain(f.description)) : t('open')}</span> <bdi>${esc(e)} ${esc(f.size)}</bdi></a>` };
   return `<li class="item">${x.image ? `<img src="${safe(x.image)}" alt="" loading="lazy">` : ''}<div><h3>${esc(plain(x.title))}</h3>${by.length ? `<p class="by">${esc(by.join(', '))}</p>` : ''}${about && about !== plain(x.title) ? `<p class="ab">${esc(about)}</p>` : ''}${files.slice(0, 2).map(file).join('')}${files.length > 2 ? `<details><summary>${t('more')} (${files.length - 2})</summary>${files.slice(2).map(file).join('')}</details>` : ''}</div></li>`;
 }
+/* Videos: a grid of pictures and titles, and a page to watch one */
+const isVideo = f => /mp4/i.test(f.extension_type) || /\.mp4$/i.test(f.url);
+const byline = x => [...new Set((x.prepared_by ?? []).filter(p => p.title && p.kind !== 'source' && p.kind !== 'reviewer').map(p => p.title))].join(', ');
+const known = new Map(); // videos already listed, so the watch page opens at once
+const clock = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, z = String(s % 60).padStart(2, 0); return h ? `${h}:${String(m).padStart(2, 0)}:${z}` : `${m}:${z}` };
+function card(x) {
+  const clips = (x.attachments ?? []).filter(isVideo); if (!clips.length) return '';
+  known.set(String(x.id), x);
+  return `<li class="card"><a href="/library/?t=videos&v=${esc(x.id)}"><span class="th" data-clip="${safe(clips[0].url)}"><svg viewBox="-212 -212 424 424" aria-hidden="true">${petals(11)}</svg>${x.image ? `<img src="${safe(x.image)}" alt="" loading="lazy">` : ''}<span class="len">${clips.length > 1 ? t('parts', { n: clips.length }) : ''}</span></span><b>${esc(plain(x.title))}</b><small>${esc(byline(x) || 'IslamHouse.com')}</small></a></li>`;
+}
+// The source often lists a picture that does not exist. Then a frame of the video itself is shown. The length comes from the video too.
+const watcher = new IntersectionObserver(list => list.forEach(e => {
+  if (!e.isIntersecting) return; const th = e.target; watcher.unobserve(th); if (navigator.connection?.saveData) return;
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'metadata'; v.tabIndex = -1; v.setAttribute('aria-hidden', 'true');
+  v.onloadedmetadata = () => { const l = th.querySelector('.len'); if (l && !l.textContent && isFinite(v.duration)) l.textContent = clock(v.duration); if (th.querySelector('img')) { v.removeAttribute('src'); v.load(); v.remove() } else v.currentTime = Math.min(v.duration * .12, 25) };
+  v.onseeked = () => v.classList.add('on'); v.onerror = () => v.remove();
+  v.src = th.dataset.clip; th.querySelector('svg').after(v);
+}), { rootMargin: '200px' });
+const watchCards = () => $$('.th:not([data-seen])').forEach(th => { th.dataset.seen = 1;
+  const img = th.querySelector('img'), begin = () => watcher.observe(th); if (!img) return begin();
+  const judge = () => { if (!img.naturalWidth || img.naturalHeight > img.naturalWidth) img.remove(); else img.classList.add('on'); begin() };
+  img.complete && img.naturalWidth ? judge() : (img.onload = img.onerror = judge) });
+document.addEventListener('error', e => { if (e.target.matches?.('.item img')) e.target.remove() }, true);
+
+const videoPage = p => get(`${L}/main/videos/${ui}/${ui}/${p}/24/json`);
+async function watch(id, me) {
+  $('#app').innerHTML = `<main class="w wide"><a class="back" href="/library/?t=videos">${t('allVideos')}</a><div id="body">${wait()}</div></main>` + foot();
+  let x = known.get(id);
+  try { if (!x) { x = await get(`${L}/main/get-item/${encodeURIComponent(id)}/${ui}/json`); if (!x?.attachments) throw 0 } } catch { if (me === turn) $('#body').innerHTML = oops(); return }
+  if (me !== turn) return;
+  const clips = x.attachments.filter(isVideo), other = x.attachments.filter(f => !isVideo(f)), title = plain(x.title), about = plain(x.description);
+  document.title = `${title} | Al-Quran`;
+  $('#body').innerHTML = `<div class="watch"><div><video id="player" controls autoplay playsinline src="${safe(clips[0]?.url)}"></video><h1 class="ht">${esc(title)}</h1><p class="by">${esc(byline(x) || 'IslamHouse.com')}</p>${clips.length > 1 ? `<ol class="parts">${clips.map((f, i) => `<li><button data-part="${safe(f.url)}" aria-pressed="${!i}">${i + 1}. ${esc(plain(f.description) || title)}</button></li>`).join('')}</ol>` : ''}${about && about !== title ? `<p class="long">${esc(about)}</p>` : ''}<p>${[...(clips.length === 1 ? clips : []), ...other].map(f => `<a class="file" href="${safe(f.url)}" target="_blank" rel="noopener"><span>${t('open')}</span> <bdi>${esc(f.extension_type)} ${esc(f.size)}</bdi></a>`).join('')}</p></div><aside><h2>${t('moreVideos')}</h2><ul class="cards side" id="rows"></ul></aside></div>`;
+  let list = [...known.values()].filter(k => String(k.id) !== id && k.source_language === ui);
+  if (list.length < 8) list = ((await videoPage(1).catch(() => null))?.data ?? []).filter(k => String(k.id) !== id);
+  if (me !== turn) return; const at = Math.max(0, [...known.keys()].indexOf(id));
+  $('#rows').innerHTML = [...list.slice(at), ...list.slice(0, at)].slice(0, 12).map(card).join(''); watchCards();
+}
+
 async function library(q, me) {
-  const type = TYPES.includes(q.get('t')) ? q.get('t') : 'books';
-  $('#app').innerHTML = header(t('library'), t('libraryLead'), flower(petals(4, { href: i => `/library/?t=${TYPES[i]}`, label: i => t(TYPES[i]) }) + ring('المكتبة'), true)) +
-    `<main class="w"><div class="tabs">${TYPES.map(k => `<a href="/library/?t=${k}" ${k === type ? 'aria-current="page"' : ''}>${t(k)} <span data-count="${k}"></span></a>`).join('')}</div><ul class="items" id="rows"></ul><div id="moreBox"></div></main>` + foot();
-  $$('#rose .p')[TYPES.indexOf(type)].classList.add('now');
+  const type = TYPES.includes(q.get('t')) ? q.get('t') : 'books', videos = type === 'videos';
+  if (videos && q.get('v')) return watch(q.get('v'), me);
+  const pic = flower(petals(4, { href: i => `/library/?t=${TYPES[i]}`, label: i => t(TYPES[i]) }) + ring('المكتبة'), true);
+  $('#app').innerHTML = header(t('library'), t('libraryLead'), videos ? '' : pic).replace('<header>', videos ? '<header class="slim">' : '<header>') +
+    `<main class="w ${videos ? 'wide' : ''}"><div class="tabs">${TYPES.map(k => `<a href="/library/?t=${k}" ${k === type ? 'aria-current="page"' : ''}>${t(k)} <span data-count="${k}"></span></a>`).join('')}</div><ul class="${videos ? 'cards' : 'items'}" id="rows"></ul><div id="moreBox"></div></main>` + foot();
+  $$('#rose .p')[TYPES.indexOf(type)]?.classList.add('now');
   get(`${L}/main/sitecontent/${ui}/${ui}/json`).then(r => { if (me === turn && Array.isArray(r)) r.forEach(b => { const e = $(`[data-count=${b.block_name}]`); if (e) e.textContent = b.items_count }) }).catch(() => {});
-  await pages(me, p => get(`${L}/main/${type}/${ui}/${ui}/${p}/20/json`).then(r => ({ html: (r?.data ?? []).map(item).join(''), last: r?.links?.pages_number ?? 1 })));
+  await pages(me, p => (videos ? videoPage(p) : get(`${L}/main/${type}/${ui}/${ui}/${p}/20/json`)).then(r => ({ html: (r?.data ?? []).map(videos ? card : item).join(''), last: r?.links?.pages_number ?? 1 })));
 }
 
 /* ---------- Saved ---------- */
@@ -190,7 +231,7 @@ async function savedPage(me) {
 const place = p => p.startsWith('/hadith') ? 'hadith' : p.startsWith('/library') ? 'library' : p.startsWith('/saved') ? 'saved' : 'quran';
 function render() {
   const me = ++turn, path = location.pathname, q = new URLSearchParams(location.search), sec = place(path), n = +path.match(/^\/surah\/(\d+)/)?.[1];
-  page = {}; play(null);
+  page = {}; play(null); $$('video').forEach(v => { v.pause(); v.removeAttribute('src'); v.load() }); watcher.disconnect();
   root.lang = ui; root.dir = TEXT[ui].dir; document.body.dataset.sec = sec; root.style.setProperty('--s', size);
   $('#lng').value = ui; $('#lng').setAttribute('aria-label', t('language')); $('#mode').setAttribute('aria-label', t('theme'));
   $$('#nav a').forEach(a => { a.lastElementChild.textContent = t(a.dataset.v); a.dataset.v === sec ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current') });
@@ -215,6 +256,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.tr) { const at = page.cur; keep('tr', tr = d.tr); if (page.surah && at > 1) history.replaceState(null, '', '#v' + at); render() }
   else if (d.play) play(d.play);
+  else if (d.part) { const v = $('#player'); v.src = d.part; v.play().catch(() => {}); $$('[data-part]').forEach(x => x.setAttribute('aria-pressed', x === b)) }
   else if (d.copy) copy(d.copy);
   else if (d.save) { const on = !saved.some(x => x.id === d.save); saved = on ? [...saved, { id: d.save, title: d.save[0] === 'h' ? page.hadith.title : '' }] : saved.filter(x => x.id !== d.save); keep('saved2', saved); b.setAttribute('aria-pressed', on); say(t(on ? 'savedMsg' : 'removed')); if (place(location.pathname) === 'saved') render() }
   else if (d.do === 'note') { const x = b.closest('.tr').querySelector('.note'); if (x) { x.hidden = !x.hidden; b.setAttribute('aria-expanded', !x.hidden) } }
