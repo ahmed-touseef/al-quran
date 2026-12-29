@@ -55,7 +55,7 @@ const foot = () => {
   return `<footer><svg class="garden" viewBox="-212 -212 424 424" aria-hidden="true">${petals(38, { r0: 96, len: i => [116, 78][i % 2] })}</svg><div class="w">
     <div class="sign"><a class="site" href="/" dir="ltr">al-quran.it</a><p>${t('about')}</p><div id="get">${installBtn()}</div></div>
     <nav aria-label="${t('explore')}"><h2>${t('explore')}</h2><ul class="go-to">${link('/', 'quran')}${link('/library/?t=books', 'books')}${link('/hadith/', 'hadith')}${link('/library/?t=articles', 'articles')}${link('/duas/', 'duas')}${link('/audio/', 'audio')}${link('/saved/', 'saved')}${link('/library/?t=videos', 'videos')}</ul></nav>
-    <div><h2>${t('disclaimer')}</h2><ul class="origin">${from(t('quran'), 'QuranEnc.com')}${from(t('hadith'), 'HadeethEnc.com')}${from(`${t('duas')}, ${t('library')}`, 'IslamHouse.com')}</ul></div>
+    <div><h2>${t('disclaimer')}</h2><ul class="origin">${from(t('quran'), 'QuranEnc.com')}${from(t('hadith'), 'HadeethEnc.com')}${from(`${t('duas')}, ${t('audio')}, ${t('library')}`, 'IslamHouse.com')}</ul></div>
     <p class="maker">${t('developed')} <a href="https://www.touseefahmed.com" target="_blank" rel="noopener"><bdi>Touseef Ahmed</bdi></a><span>${t('city')}</span></p></div></footer>`;
 };
 const installBtn = () => installer ? `<button class="btn" data-do="install">${t('install')}</button>` : '';

@@ -10,7 +10,7 @@ This repository holds no copy of the translations, hadiths, duas or library item
 |---|---|
 | Arabic text and translations of the Quran | [QuranEnc.com](https://quranenc.com) |
 | Hadith, grades and explanations | [HadeethEnc.com](https://hadeethenc.com) |
-| Duas (Hisn al-Muslim), books, articles, audio and video | [IslamHouse.com](https://islamhouse.com) |
+| Quran recitations, duas (Hisn al-Muslim), books, articles, audio and video | [IslamHouse.com](https://islamhouse.com) |
 
 ## If you use this code
 
