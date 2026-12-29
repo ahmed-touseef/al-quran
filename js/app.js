@@ -1,0 +1,228 @@
+import { SURAHS } from './surahs.js';
+import { TEXT } from './text.js';
+import { get, Q, H, L } from './api.js';
+import { go as movePill, snap } from './nav.js';
+
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], root = document.documentElement;
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem('aq-' + k)) ?? d } catch { return d } };
+const keep = (k, v) => { try { localStorage.setItem('aq-' + k, JSON.stringify(v)) } catch {} };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const plain = s => new DOMParser().parseFromString(String(s ?? ''), 'text/html').body.textContent.trim();
+const nameOf = s => ui === 'ur' ? s.a : s.n;
+const digits = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+const BISMILLAH = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
+const KEY = { en: 'english_rwwad', ur: 'urdu_junagarhi' }, VOICE = 'https://d.quranenc.com/data/audio/english_rwwad/';
+
+let ui = load('ui', null) || ({ it: 'it', ur: 'ur' }[navigator.language.slice(0, 2)] ?? 'en');
+if (!TEXT[ui]) ui = 'en';
+let tr = load('tr', ui === 'ur' ? 'ur' : 'en'), size = load('size', 1), saved = load('saved2', []), read = load('read', []), last = load('last', null);
+let turn = 0, page = {}, toastTimer, installer;
+const t = (k, v = {}) => TEXT[ui][k].replace(/\{(\w)\}/g, (m, x) => v[x] ?? '');
+
+const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const ICON = { save: svg('<path d="M6.500 4h11v16L12 16l-5.500 4z"/>'), copy: svg('<path d="M8 8h12v12H8zM16 8V4H4v12h4"/>'), play: svg('<path d="M8 5l11 7-11 7z"/>'), pause: svg('<path d="M8 5v14M16 5v14"/>'), mode: svg('<circle cx="12" cy="12" r="8.500"/><path d="M12 3.500a8.500 8.500 0 0 1 0 17z" fill="currentColor"/>') };
+const say = m => { const b = $('#toast'); b.textContent = m; b.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => b.classList.remove('on'), 2400) };
+
+/* The rosette: every section draws its contents as petals */
+function petals(n, { r0 = 92, len = () => 114, href, label } = {}) {
+  const a = Math.PI / n, w = Math.min(a * .86, .5), pt = (r, x) => (r * Math.sin(x)).toFixed(1) + ' ' + (-r * Math.cos(x)).toFixed(1);
+  let h = '';
+  for (let i = 0; i < n; i++) {
+    const x = 2 * a * i, r1 = r0 + len(i), k = (r1 - r0) * .3;
+    const p = `<path class="p" d="M${pt(r0, x)}C${pt(r0 + k, x - w * 1.15)} ${pt(r1 - k, x - w)} ${pt(r1, x)}C${pt(r1 - k, x + w)} ${pt(r0 + k, x + w * 1.15)} ${pt(r0, x)}Z"/>`;
+    h += href ? `<a href="${href(i)}" tabindex="-1" data-tip="${esc(label(i))}">${p}</a>` : p;
+  }
+  return h;
+}
+const ring = (word, r = 80) => `<circle r="${r}" class="ring"/><text y="18" direction="rtl" style="font-size:${Math.min(60, 360 / Math.max(5, word.length))}px">${esc(word)}</text>`;
+const flower = (inside, hidden) => `<svg id="rose" viewBox="-212 -212 424 424" ${hidden ? 'aria-hidden="true"' : ''}>${inside}</svg>`;
+const header = (h1, lead, pic, extra = '') => `<header><div class="w"><div class="say"><h1>${h1}</h1><p>${lead}</p>${extra}</div>${pic}</div></header>`;
+const failed = `<div class="msg"><p>${'{fail}'}</p><button class="btn" data-do="retry">${'{retry}'}</button></div>`;
+const oops = () => failed.replace('{fail}', t('fail')).replace('{retry}', t('retry'));
+const wait = () => `<p class="msg wait">${t('loading')}</p>`;
+const foot = () => `<footer class="w"><p>${t('about').replace(/(QuranEnc|HadeethEnc|IslamHouse)\.com/g, m => `<a href="https://${m.toLowerCase()}" dir="ltr">${m}</a>`)}</p>${installer ? `<button class="btn" data-do="install">${t('install')}</button>` : ''}</footer>`;
+const acts = (id, more = '') => `<div class="act">${more}<button class="ic" data-save="${id}" aria-pressed="${saved.some(x => x.id === id)}" aria-label="${t('save')}">${ICON.save}</button><button class="ic" data-copy="${id}" aria-label="${t('copy')}">${ICON.copy}</button></div>`;
+
+/* ---------- Quran ---------- */
+function home() {
+  const max = Math.sqrt(286);
+  const pic = flower(petals(114, { r0: 86, len: i => 20 + 100 * Math.sqrt(SURAHS[i].c) / max, href: i => `/surah/${i + 1}/`, label: i => `${i + 1}. ${nameOf(SURAHS[i])}` }) + ring('القرآن', 74), true);
+  $('#app').innerHTML = header('Al-Quran', t('homeLead'), pic, last ? `<a class="btn light" href="/surah/${last.s}/#v${last.a}">${t('go', { s: `<bdi>${nameOf(SURAHS[last.s - 1])}</bdi>`, a: last.a })}</a>` : '') +
+    `<main class="w"><form id="find" role="search"><input id="q" type="search" autocomplete="off" placeholder="${t('find')}" aria-label="${t('find')}"></form>${t('noItalian') && `<p class="soft">${t('noItalian')}</p>`}<ol id="index"></ol></main>` + foot();
+  $$('#rose .p').forEach((p, i) => p.classList.toggle('on', read.includes(i + 1)));
+  const flat = s => s.normalize('NFD').replace(/[\u0300-\u036f‘’'\s-]/g, '').toLowerCase();
+  const list = () => {
+    const q = $('#q').value.trim(), v = q.match(/^(\d+)\s*[:.\s]\s*(\d+)$/), f = flat(q);
+    const hit = SURAHS.filter(s => v ? s.i === +v[1] && +v[2] >= 1 && +v[2] <= s.c : !q || String(s.i) === q || flat(s.n).includes(f) || s.a.includes(q));
+    $('#index').innerHTML = hit.map(s => `<li><a href="/surah/${s.i}/${v ? '#v' + v[2] : ''}"><span class="no">${s.i}</span><span class="nm"><b>${nameOf(s)}</b><small>${v ? t('verseOf', { a: v[2], n: s.c }) : t('verses', { n: s.c })}</small></span>${ui === 'ur' ? '' : `<span class="an" lang="ar" dir="rtl">${s.a}</span>`}</a></li>`).join('') || `<li class="msg">${t('none')}</li>`;
+  };
+  $('#q').addEventListener('input', list);
+  $('#find').addEventListener('submit', e => { e.preventDefault(); const a = $('#index a'); if (a) visit(a.getAttribute('href')) });
+  list();
+}
+
+const mark = s => esc(s).replace(/\[(\d+)\]/g, (m, d) => `<button class="fn" data-do="note" aria-expanded="false" aria-label="${t('footnote', { n: d })}">${d}</button>`);
+const verseHtml = (s, v, o = {}) => {
+  const only = tr === 'ar', id = `${s}:${v.aya}`;
+  return `<li id="v${v.aya}" data-n="${v.aya}"><div class="ar" lang="ar">${esc(v.arabic_text)} <span class="end">${digits(v.aya)}</span></div><div class="tr" lang="${only ? ui : tr}">${o.where ? `<a class="where" href="/surah/${s}/#v${v.aya}"><bdi>${nameOf(SURAHS[s - 1])}</bdi> ${s}:${v.aya}</a>` : ''}${only ? '' : `<p>${mark(v.translation)}</p>${v.footnotes ? `<p class="note" hidden>${esc(v.footnotes)}</p>` : ''}`}${acts(id, tr === 'en' ? `<button class="ic" data-play="${id}" aria-label="${t('listen')}">${ICON.play}</button>` : '')}</div></li>`;
+};
+const credit = async () => {
+  let line = '';
+  if (tr !== 'ar') { const m = (await get(`${Q}/translations/list/${tr}`).catch(() => null))?.translations?.find(x => x.key === KEY[tr]);
+    page.source = m ? `QuranEnc.com, ${m.title}, version ${m.version}` : 'QuranEnc.com';
+    line = `<p>${t('translation')}: <a href="https://quranenc.com" dir="ltr">QuranEnc.com</a>${m ? `, <bdi>${esc(m.title)}</bdi>, ${t('version')} ${esc(m.version)}` : ''}. ${t('unchanged')}</p>` } else page.source = 'QuranEnc.com';
+  return line + `<p>${t('arabicText')}: <a href="https://quranenc.com" dir="ltr">QuranEnc.com</a></p>`;
+};
+
+const tools = () => `<div id="tools"><div class="w"><svg id="mini" viewBox="-212 -212 424 424" aria-hidden="true"></svg><div id="where"></div><div id="lang" role="group" aria-label="${t('translation')}">${[['en', 'English'], ['ur', 'اردو'], ['ar', 'العربية']].map(([k, n]) => `<button data-tr="${k}" lang="${k}" aria-pressed="${tr === k}">${n}</button>`).join('')}</div><button class="ic" data-do="less" aria-label="${t('smaller')}" ${size <= .85 ? 'disabled' : ''}>A</button><button class="ic big" data-do="more" aria-label="${t('larger')}" ${size >= 1.45 ? 'disabled' : ''}>A</button></div></div>`;
+
+async function surah(n, me) {
+  const s = SURAHS[n - 1], p = n > 1 && SURAHS[n - 2], x = n < 114 && SURAHS[n], shape = petals(s.c);
+  page = { surah: n };
+  $('#app').innerHTML = header(`<bdi>${nameOf(s)}</bdi>`, t('surahLead', { i: n, p: t(s.m ? 'madinah' : 'makkah'), n: s.c }), flower(shape + ring(s.a), true)) + tools() +
+    `<main class="w"><div id="body">${wait()}</div><div id="pn">${p ? `<a href="/surah/${p.i}/"><small>${t('prev')}</small><bdi>${nameOf(p)}</bdi></a>` : '<span></span>'}${x ? `<a href="/surah/${x.i}/"><small>${t('next')}</small><bdi>${nameOf(x)}</bdi></a>` : ''}</div><div id="src"></div></main>` + foot();
+  $('#mini').innerHTML = shape; page.p1 = $$('#rose .p'); page.p2 = $$('#mini .p');
+  const verse = +location.hash.slice(2) || 0;
+  let data;
+  try { data = (await get(`${Q}/translation/sura/${KEY[tr] || KEY.en}/${n}`)).result; if (!data?.length) throw 0 } catch { if (me === turn) $('#body').innerHTML = oops(); return }
+  if (me !== turn) return;
+  page.verses = data;
+  $('#body').innerHTML = (n === 1 || n === 9 ? '' : `<div id="bis" lang="ar" dir="rtl">${BISMILLAH}</div>`) + `<ol id="list" class="${tr === 'ar' ? 'only' : ''}">${data.map(v => verseHtml(n, v)).join('')}</ol>`;
+  page.rows = $$('#list>li');
+  if (verse) { await document.fonts.ready; $('#v' + verse)?.scrollIntoView({ behavior: 'instant' }) }
+  track(); const c = await credit(); if (me === turn && $('#src')) $('#src').innerHTML = c;
+}
+let ticking = 0;
+function track() {
+  ticking = 0; if (!page.rows) return;
+  const n = page.rows.length, line = innerHeight * .45; let lo = 0, hi = n - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; page.rows[m].getBoundingClientRect().top < line ? lo = m : hi = m - 1 }
+  const end = page.rows[n - 1].getBoundingClientRect().bottom < innerHeight - 60, cur = end ? n : lo + 1;
+  if (cur === page.cur && end === page.end) return; page.cur = cur; page.end = end;
+  $('#where').textContent = t('verseOf', { a: cur, n });
+  for (const set of [page.p1, page.p2]) set.forEach((p, i) => { p.classList.toggle('on', i < cur - 1); p.classList.toggle('now', i === cur - 1) });
+  if (scrollY > 200) keep('last', last = { s: page.surah, a: cur });
+  if (end && !read.includes(page.surah)) keep('read', read = [...read, page.surah]);
+}
+addEventListener('scroll', () => { if (!ticking) ticking = requestAnimationFrame(track) }, { passive: true });
+
+/* Listening: the recorded translation, verse after verse */
+const audio = new Audio(); let playing = null;
+function paintPlay() { $$('[data-play]').forEach(b => { const on = b.dataset.play === playing; b.innerHTML = on ? ICON.pause : ICON.play; b.setAttribute('aria-label', t(on ? 'pause' : 'listen')); b.closest('li').classList.toggle('playing', on) }) }
+function play(id) {
+  if (!id || playing === id) { audio.pause(); playing = null; return paintPlay() }
+  playing = id; const [s, a] = id.split(':'); audio.src = VOICE + s.padStart(3, 0) + a.padStart(3, 0) + '.mp3';
+  audio.play().catch(e => { if (e.name !== 'AbortError' && playing === id) { playing = null; paintPlay(); say(t('fail')) } }); paintPlay();
+}
+audio.addEventListener('ended', () => { const [s, a] = playing.split(':').map(Number), next = page.surah === s && $('#v' + (a + 1)); if (!next) return play(null); play(`${s}:${a + 1}`); next.scrollIntoView({ block: 'center' }) });
+
+/* ---------- Hadith ---------- */
+const hadithRow = h => `<li><a href="/hadith/?h=${esc(h.id)}">${esc(h.title)}</a></li>`;
+async function hadith(q, me) {
+  const id = q.get('h'), cat = q.get('c'), phrase = q.get('q');
+  const box = `<form id="find" role="search"><input id="q" type="search" value="${esc(phrase)}" placeholder="${t('hadithFind')}" aria-label="${t('hadithFind')}"><button class="btn">${t('search')}</button></form>`;
+  const rose = roots => flower(petals(7, { href: i => `/hadith/?c=${roots?.[i]?.id ?? i + 1}`, label: i => roots?.[i]?.title ?? '' }) + ring('الحديث'), true);
+  if (id) {
+    $('#app').innerHTML = `<main class="w narrow"><a class="back" href="/hadith/">${t('topics')}</a><div id="body">${wait()}</div></main>` + foot();
+    let h; try { h = await get(`${H}/hadeeths/one?language=${ui}&id=${encodeURIComponent(id)}`); if (!h?.hadeeth) throw 0 } catch { if (me === turn) $('#body').innerHTML = oops(); return }
+    if (me !== turn) return; page = { hadith: h };
+    document.title = `${h.title} | Al-Quran`;
+    $('#body').innerHTML = `<article><p class="har" lang="ar" dir="rtl">${esc(h.hadeeth_ar)}</p><h1 class="ht">${esc(h.hadeeth)}</h1><dl><div><dt>${t('grade')}</dt><dd>${esc(h.grade)}</dd></div><div><dt>${t('narrated')}</dt><dd>${esc(h.attribution)}</dd></div></dl>${acts('h' + h.id)}<h2>${t('explanation')}</h2><p class="long">${esc(h.explanation?.trim())}</p>${h.hints?.length ? `<h2>${t('lessons')}</h2><ul>${h.hints.map(x => `<li>${esc(x.trim())}</li>`).join('')}</ul>` : ''}<p class="soft"><a href="https://hadeethenc.com/${ui}/browse/hadith/${esc(h.id)}" dir="ltr">HadeethEnc.com</a> ${t('unchanged')}</p></article>`;
+    return;
+  }
+  $('#app').innerHTML = header(t('hadith'), t('hadithLead'), rose()) + `<main class="w">${box}<div id="body">${wait()}</div></main>` + foot();
+  $('#find').addEventListener('submit', e => { e.preventDefault(); const v = $('#q').value.trim(); v.length < 3 ? say(t('short')) : visit('/hadith/?q=' + encodeURIComponent(v.slice(0, 120))) });
+  try {
+    if (phrase) {
+      const r = await get(`${H}/hadeeths/search?language=${ui}&phrase=${encodeURIComponent(phrase)}`), list = Array.isArray(r) ? r : r?.data ?? [];
+      if (me !== turn) return;
+      $('#body').innerHTML = `<a class="back" href="/hadith/">${t('topics')}</a><h2>${list.length ? t('results', { n: list.length }) : t('noResults')}</h2><ul class="rows">${list.map(hadithRow).join('')}</ul>`; return;
+    }
+    const all = await get(`${H}/categories/list?language=${ui}`), tops = all.filter(c => !c.parent_id);
+    if (me !== turn) return;
+    const old = $('#rose'); old.outerHTML = rose(tops);
+    if (!cat) { $('#body').innerHTML = `<ul class="topics">${tops.map(c => `<li><a href="/hadith/?c=${esc(c.id)}"><b>${esc(c.title)}</b><span>${esc(c.hadeeths_count)}</span></a></li>`).join('')}</ul>`; return }
+    const c = all.find(x => x.id === cat), subs = all.filter(x => x.parent_id === cat && +x.hadeeths_count), up = all.find(x => x.id === c?.parent_id);
+    $$('#rose a').forEach((a, i) => { let r = c; while (r?.parent_id) r = all.find(x => x.id === r.parent_id); a.firstChild.classList.toggle('now', tops[i]?.id === r?.id) });
+    $('#body').innerHTML = `<a class="back" href="/hadith/${up ? '?c=' + up.id : ''}">${up ? esc(up.title) : t('topics')}</a><h2>${esc(c?.title)}</h2>${subs.length ? `<div class="subs">${subs.map(x => `<a href="/hadith/?c=${esc(x.id)}">${esc(x.title)} <span>${esc(x.hadeeths_count)}</span></a>`).join('')}</div>` : ''}<ul class="rows" id="rows"></ul><div id="moreBox"></div>`;
+    await pages(me, p => get(`${H}/hadeeths/list?language=${ui}&category_id=${encodeURIComponent(cat)}&page=${p}&per_page=20`).then(r => ({ html: (r?.data ?? []).map(hadithRow).join(''), last: r?.meta?.last_page ?? 1 })));
+  } catch { if (me === turn) $('#body').innerHTML = oops() }
+}
+async function pages(me, fetchPage) {
+  let p = 1; const next = async () => { $('#moreBox').innerHTML = wait(); let r; try { r = await fetchPage(p) } catch { if (me === turn) $('#moreBox').innerHTML = `<button class="btn" data-do="page">${t('retry')}</button>`; return }
+    if (me !== turn) return; $('#rows').insertAdjacentHTML('beforeend', r.html); $('#moreBox').innerHTML = p < r.last ? `<button class="btn" data-do="page">${t('more')}</button>` : r.html || p > 1 ? '' : `<p class="msg">${t('empty')}</p>`; p++ };
+  page.next = next; await next();
+}
+
+/* ---------- Library ---------- */
+const TYPES = ['books', 'articles', 'audios', 'videos'];
+const safe = u => /^https:\/\//.test(u) ? esc(u) : '#';
+function item(x) {
+  const by = (x.prepared_by ?? []).filter(p => p.title && p.kind !== 'source').map(p => p.title), about = plain(x.description), files = x.attachments ?? [];
+  const file = f => { const e = (f.extension_type || '').toUpperCase();
+    return (e === 'MP3' ? `<audio controls preload="none" src="${safe(f.url)}"></audio>` : e === 'MP4' ? `<video controls preload="none" ${x.image ? `poster="${safe(x.image)}"` : ''} src="${safe(f.url)}"></video>` : '') + `<a class="file" href="${safe(f.url)}" target="_blank" rel="noopener"><span>${files.length > 1 && f.description ? esc(plain(f.description)) : t('open')}</span> <bdi>${esc(e)} ${esc(f.size)}</bdi></a>` };
+  return `<li class="item">${x.image ? `<img src="${safe(x.image)}" alt="" loading="lazy">` : ''}<div><h3>${esc(plain(x.title))}</h3>${by.length ? `<p class="by">${esc(by.join(', '))}</p>` : ''}${about && about !== plain(x.title) ? `<p class="ab">${esc(about)}</p>` : ''}${files.slice(0, 2).map(file).join('')}${files.length > 2 ? `<details><summary>${t('more')} (${files.length - 2})</summary>${files.slice(2).map(file).join('')}</details>` : ''}</div></li>`;
+}
+async function library(q, me) {
+  const type = TYPES.includes(q.get('t')) ? q.get('t') : 'books';
+  $('#app').innerHTML = header(t('library'), t('libraryLead'), flower(petals(4, { href: i => `/library/?t=${TYPES[i]}`, label: i => t(TYPES[i]) }) + ring('المكتبة'), true)) +
+    `<main class="w"><div class="tabs">${TYPES.map(k => `<a href="/library/?t=${k}" ${k === type ? 'aria-current="page"' : ''}>${t(k)} <span data-count="${k}"></span></a>`).join('')}</div><ul class="items" id="rows"></ul><div id="moreBox"></div></main>` + foot();
+  $$('#rose .p')[TYPES.indexOf(type)].classList.add('now');
+  get(`${L}/main/sitecontent/${ui}/${ui}/json`).then(r => { if (me === turn && Array.isArray(r)) r.forEach(b => { const e = $(`[data-count=${b.block_name}]`); if (e) e.textContent = b.items_count }) }).catch(() => {});
+  await pages(me, p => get(`${L}/main/${type}/${ui}/${ui}/${p}/20/json`).then(r => ({ html: (r?.data ?? []).map(item).join(''), last: r?.links?.pages_number ?? 1 })));
+}
+
+/* ---------- Saved ---------- */
+async function savedPage(me) {
+  if (!saved.length) { $('#app').innerHTML = `<main class="w narrow"><div class="msg"><h1 class="ht">${t('savedEmpty')}</h1><p>${t('savedHelp')}</p><a class="btn" href="/">${t('toQuran')}</a></div></main>` + foot(); return }
+  $('#app').innerHTML = tools() + `<main class="w"><div id="body">${wait()}</div><div id="src"></div></main>` + foot(); $('#mini').remove();
+  const V = saved.filter(x => x.id[0] !== 'h'), hs = saved.filter(x => x.id[0] === 'h');
+  const got = await Promise.all(V.map(x => { const [s, a] = x.id.split(':'); return get(`${Q}/translation/aya/${KEY[tr] || KEY.en}/${s}/${a}`).then(r => [+s, r.result]).catch(() => null) }));
+  if (me !== turn) return; page = { verses: got.filter(Boolean).map(g => g[1]) };
+  $('#body').innerHTML = (hs.length ? `<h2>${t('hadith')}</h2><ul class="rows">${hs.map(h => hadithRow({ id: h.id.slice(1), title: h.title })).join('')}</ul>` : '') + (got.length ? `<ol id="list" class="${tr === 'ar' ? 'only' : ''}">${got.filter(Boolean).map(([s, v]) => verseHtml(s, v, { where: 1 })).join('')}</ol>` : '') + (got.includes(null) ? oops() : '');
+  if (V.length) { const c = await credit(); if (me === turn) $('#src').innerHTML = c }
+}
+
+/* ---------- Pages and clicks ---------- */
+const place = p => p.startsWith('/hadith') ? 'hadith' : p.startsWith('/library') ? 'library' : p.startsWith('/saved') ? 'saved' : 'quran';
+function render() {
+  const me = ++turn, path = location.pathname, q = new URLSearchParams(location.search), sec = place(path), n = +path.match(/^\/surah\/(\d+)/)?.[1];
+  page = {}; play(null);
+  root.lang = ui; root.dir = TEXT[ui].dir; document.body.dataset.sec = sec; root.style.setProperty('--s', size);
+  $('#lng').value = ui; $('#lng').setAttribute('aria-label', t('language')); $('#mode').setAttribute('aria-label', t('theme'));
+  $$('#nav a').forEach(a => { a.lastElementChild.textContent = t(a.dataset.v); a.dataset.v === sec ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current') });
+  document.title = n >= 1 && n <= 114 ? `${SURAHS[n - 1].n}, surah ${n} | Al-Quran` : sec === 'quran' ? 'Al-Quran' : `${t(sec)} | Al-Quran`;
+  if (sec === 'hadith') hadith(q, me); else if (sec === 'library') library(q, me); else if (sec === 'saved') savedPage(me); else if (n >= 1 && n <= 114) surah(n, me); else home();
+  movePill();
+}
+function visit(url) { history.pushState(null, '', url); if (!location.hash) scrollTo({ top: 0, behavior: 'instant' }); render() }
+addEventListener('popstate', render);
+
+async function copy(id) {
+  let text;
+  if (id[0] === 'h') { const h = page.hadith; text = `${h.hadeeth_ar}\n\n${h.hadeeth}\n\n${h.grade}. ${h.attribution}\nHadeethEnc.com` }
+  else { const [s, a] = id.split(':'), row = document.querySelector(`[data-copy="${id}"]`).closest('li'), v = page.verses.find(x => x.aya === a && (page.surah || x.sura === s));
+    text = v.arabic_text + (tr === 'ar' ? '' : '\n' + v.translation + (v.footnotes ? '\n' + v.footnotes : '')) + `\nQuran ${s}:${a}\n${page.source || 'QuranEnc.com'}` }
+  try { await navigator.clipboard.writeText(text); say(t('copied')) } catch { say(t('noCopy')) }
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href]');
+  if (a) { const u = new URL(a.getAttribute('href'), location.href);
+    if (u.origin === location.origin && !a.target && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.button) { e.preventDefault(); visit(u.pathname + u.search + u.hash) } return }
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.tr) { const at = page.cur; keep('tr', tr = d.tr); if (page.surah && at > 1) history.replaceState(null, '', '#v' + at); render() }
+  else if (d.play) play(d.play);
+  else if (d.copy) copy(d.copy);
+  else if (d.save) { const on = !saved.some(x => x.id === d.save); saved = on ? [...saved, { id: d.save, title: d.save[0] === 'h' ? page.hadith.title : '' }] : saved.filter(x => x.id !== d.save); keep('saved2', saved); b.setAttribute('aria-pressed', on); say(t(on ? 'savedMsg' : 'removed')); if (place(location.pathname) === 'saved') render() }
+  else if (d.do === 'note') { const x = b.closest('.tr').querySelector('.note'); if (x) { x.hidden = !x.hidden; b.setAttribute('aria-expanded', !x.hidden) } }
+  else if (d.do === 'less' || d.do === 'more') { size = Math.min(1.45, Math.max(.85, +(size + (d.do === 'more' ? .15 : -.15)).toFixed(2))); keep('size', size); root.style.setProperty('--s', size); $('[data-do=less]').disabled = size <= .85; $('[data-do=more]').disabled = size >= 1.45 }
+  else if (d.do === 'retry') render();
+  else if (d.do === 'page') page.next();
+  else if (d.do === 'install') { installer.prompt(); installer = null; b.remove() }
+  else if (b.id === 'mode') { const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches; root.dataset.theme = dark ? 'light' : 'dark'; keep('theme', root.dataset.theme) }
+});
+document.addEventListener('mouseover', e => { const p = e.target.closest?.('[data-tip]'), tip = $('#tip'); if (!p) return tip.classList.remove('on'); tip.textContent = p.dataset.tip; tip.classList.add('on'); const r = p.getBoundingClientRect(); tip.style.left = r.left + r.width / 2 + 'px'; tip.style.top = r.top - 8 + 'px' });
+$('#lng').addEventListener('change', e => { keep('ui', ui = e.target.value); render(); snap() });
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; const f = $('footer'); if (f && !f.querySelector('button')) f.outerHTML = foot() });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
+render();
