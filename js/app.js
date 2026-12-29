@@ -190,6 +190,14 @@ const watchCards = () => $$('.th:not([data-seen])').forEach(th => { th.dataset.s
   img.complete && img.naturalWidth ? judge() : (img.onload = img.onerror = judge) });
 document.addEventListener('error', e => { if (e.target.matches?.('.item img')) e.target.remove() }, true);
 
+// Articles have no picture at the source, so each gets a cover drawn from its title. Its place in the grid picks the colour, its number the flower.
+function article(x, i) {
+  const files = x.attachments ?? [], f = files[0], title = plain(x.title), about = plain(x.description), by = byline(x), n = +x.id || 0;
+  if (!f) return '';
+  const kind = f => `<bdi>${esc(f.extension_type)}${parseFloat(f.size) ? ' ' + esc(f.size) : ''}</bdi>`, long = title.length > 90 ? 'xl' : title.length > 48 ? 'l' : '';
+  return `<li class="card art"><a href="${safe(f.url)}" target="_blank" rel="noopener"><span class="cover c${(i + Math.floor(i / 3)) % 4} ${long}"><svg viewBox="-212 -212 424 424" aria-hidden="true">${petals(6 + n % 7, { r0: 60, len: () => 150 })}</svg><b dir="auto">${esc(title)}</b></span>${by ? `<small>${esc(by)}</small>` : ''}${about && about.toLowerCase() !== title.toLowerCase() ? `<span class="ab" dir="auto">${esc(about)}</span>` : ''}<span class="kind"><u>${t('open')}</u> ${kind(f)}</span></a>${files.length > 1 ? `<details><summary>${t('files', { n: files.length })}</summary>${files.map(g => `<a class="file" href="${safe(g.url)}" target="_blank" rel="noopener"><span>${esc(plain(g.description)) || t('open')}</span> ${kind(g)}</a>`).join('')}</details>` : ''}</li>`;
+}
+
 const videoPage = p => get(`${L}/main/videos/${ui}/${ui}/${p}/24/json`);
 async function watch(id, me) {
   $('#app').innerHTML = `<main class="w wide"><a class="back" href="/library/?t=videos">${t('allVideos')}</a><div id="body">${wait()}</div></main>` + foot();
@@ -206,14 +214,14 @@ async function watch(id, me) {
 }
 
 async function library(q, me) {
-  const type = TYPES.includes(q.get('t')) ? q.get('t') : 'books', videos = type === 'videos';
+  const type = TYPES.includes(q.get('t')) ? q.get('t') : 'books', videos = type === 'videos', grid = videos || type === 'articles';
   if (videos && q.get('v')) return watch(q.get('v'), me);
   const pic = flower(petals(4, { href: i => `/library/?t=${TYPES[i]}`, label: i => t(TYPES[i]) }) + ring('المكتبة'), true);
-  $('#app').innerHTML = header(t('library'), t('libraryLead'), videos ? '' : pic).replace('<header>', videos ? '<header class="slim">' : '<header>') +
-    `<main class="w ${videos ? 'wide' : ''}"><div class="tabs">${TYPES.map(k => `<a href="/library/?t=${k}" ${k === type ? 'aria-current="page"' : ''}>${t(k)} <span data-count="${k}"></span></a>`).join('')}</div><ul class="${videos ? 'cards' : 'items'}" id="rows"></ul><div id="moreBox"></div></main>` + foot();
+  $('#app').innerHTML = header(t('library'), t('libraryLead'), grid ? '' : pic).replace('<header>', grid ? '<header class="slim">' : '<header>') +
+    `<main class="w ${grid ? 'wide' : ''}"><div class="tabs">${TYPES.map(k => `<a href="/library/?t=${k}" ${k === type ? 'aria-current="page"' : ''}>${t(k)} <span data-count="${k}"></span></a>`).join('')}</div><ul class="${grid ? 'cards' : 'items'}" id="rows"></ul><div id="moreBox"></div></main>` + foot();
   $$('#rose .p')[TYPES.indexOf(type)]?.classList.add('now');
   get(`${L}/main/sitecontent/${ui}/${ui}/json`).then(r => { if (me === turn && Array.isArray(r)) r.forEach(b => { const e = $(`[data-count=${b.block_name}]`); if (e) e.textContent = b.items_count }) }).catch(() => {});
-  await pages(me, p => (videos ? videoPage(p) : get(`${L}/main/${type}/${ui}/${ui}/${p}/20/json`)).then(r => ({ html: (r?.data ?? []).map(videos ? card : item).join(''), last: r?.links?.pages_number ?? 1 })));
+  await pages(me, p => (videos ? videoPage(p) : get(`${L}/main/${type}/${ui}/${ui}/${p}/${grid ? 24 : 20}/json`)).then(r => ({ html: (r?.data ?? []).map(videos ? card : grid ? article : item).join(''), last: r?.links?.pages_number ?? 1 })));
 }
 
 /* ---------- Saved ---------- */
