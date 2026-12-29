@@ -238,8 +238,11 @@ async function watch(id, me) {
 async function library(q, me) {
   const type = TYPES.includes(q.get('t')) ? q.get('t') : 'books', videos = type === 'videos', grid = type !== 'audios', draw = { books: book, articles: article, audios: item, videos: card }[type];
   if (videos && q.get('v')) return watch(q.get('v'), me);
-  $('#app').innerHTML = header(t('library'), t('libraryLead'), '').replace('<header>', '<header class="slim">') +
+  // Twenty four pages in four groups, one group for each part of the library; the open one is white.
+  const shelves = flower(petals(24, { r0: 90, len: i => [62, 88, 116, 116, 88, 62][i % 6], href: i => `/library/?t=${TYPES[i / 6 | 0]}`, label: i => t(TYPES[i / 6 | 0]) }) + ring('المكتبة', 76), true);
+  $('#app').innerHTML = header(t('library'), t('libraryLead'), shelves) +
     `<main class="w wide"><div class="tabs">${TYPES.map(k => `<a href="/library/?t=${k}" ${k === type ? 'aria-current="page"' : ''}>${t(k)} <span data-count="${k}"></span></a>`).join('')}</div><ul class="${grid ? 'cards' : 'items'} ${type === 'books' ? 'shelf' : ''}" id="rows"></ul><div id="moreBox"></div></main>` + foot();
+  $$('#rose .p').forEach((p, i) => p.classList.toggle('now', TYPES[i / 6 | 0] === type));
   get(`${L}/main/sitecontent/${ui}/${ui}/json`).then(r => { if (me === turn && Array.isArray(r)) r.forEach(b => { const e = $(`[data-count=${b.block_name}]`); if (e) e.textContent = b.items_count }) }).catch(() => {});
   await pages(me, p => (videos ? videoPage(p) : get(`${L}/main/${type}/${ui}/${ui}/${p}/${grid ? 24 : 20}/json`)).then(r => ({ html: (r?.data ?? []).map(draw).join(''), last: r?.links?.pages_number ?? 1 })));
 }
@@ -267,7 +270,10 @@ function render() {
   if (sec === 'hadith') hadith(q, me); else if (sec === 'library') library(q, me); else if (sec === 'saved') savedPage(me); else if (n >= 1 && n <= 114) surah(n, me); else home();
   movePill();
 }
-function visit(url) { history.pushState(null, '', url); if (!location.hash) scrollTo({ top: 0, behavior: 'instant' }); render() }
+function visit(url) {
+  const tabs = $('.tabs'), stay = tabs && url.startsWith('/library/?t=') && !url.includes('v=') ? Math.min(scrollY, tabs.getBoundingClientRect().top + scrollY - $('#top').getBoundingClientRect().bottom - 8) : 0; // switching library tabs keeps the tabs in view
+  history.pushState(null, '', url); if (!location.hash && !stay) scrollTo({ top: 0, behavior: 'instant' }); render(); if (stay) scrollTo({ top: stay, behavior: 'instant' });
+}
 addEventListener('popstate', render);
 
 async function copy(id) {
