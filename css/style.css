@@ -3,7 +3,7 @@
 @font-face{font-family:Literata;src:url(/fonts/literata-ext.woff2);font-weight:200 900;font-display:swap;unicode-range:U+0100-02FF,U+1E00-1EFF}
 @font-face{font-family:Albert;src:url(/fonts/albert.woff2);font-weight:100 900;font-display:swap}
 @font-face{font-family:Nastaliq;src:url(/fonts/nastaliq.woff2);font-weight:400 700;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDF9,U+FDFB-FDFF,U+FE70-FEFC}
-:root{color-scheme:light dark;--bg:light-dark(#fff,#101a35);--ink:light-dark(#14203f,#e9edf8);--soft:light-dark(#56617e,#a9b4d3);--line:light-dark(#dde2ee,#2a375e);--tint:light-dark(#eaf6f6,#173049);--field:light-dark(#1d3fa6,#18337f);--link:light-dark(#1d3fa6,#a9c0ff);--turq:#35c1bd;--red:light-dark(#c9372c,#ff8a7d);--foot:light-dark(#eef2f9,#0b132a);--bar:light-dark(#fff,#1d2a52);--blob:light-dark(#1d3fa6,#3f66d6);--s:1}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101a35);--ink:light-dark(#14203f,#e9edf8);--soft:light-dark(#56617e,#a9b4d3);--line:light-dark(#dde2ee,#2a375e);--tint:light-dark(#eaf6f6,#173049);--field:light-dark(#1d3fa6,#18337f);--link:light-dark(#1d3fa6,#a9c0ff);--turq:#35c1bd;--red:light-dark(#c9372c,#ff8a7d);--bar:light-dark(#fff,#1d2a52);--blob:light-dark(#1d3fa6,#3f66d6);--s:1}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 [data-sec=hadith]{--field:light-dark(#0c6c72,#0b5257)}[data-sec=library]{--field:light-dark(#a5341f,#7c2919)}
 *{box-sizing:border-box;min-width:0}html{scroll-padding-top:84px;scroll-behavior:smooth}
@@ -62,10 +62,14 @@ header p{margin:0;font-size:18px;color:#ffffffd9;max-width:36ch}
 .only>li{grid-template-columns:1fr!important}.only .ar{grid-column:1;text-align:center}.only .tr{grid-column:1;grid-row:2;padding:0;text-align:center}.only .act{justify-content:center;margin:0}
 @media(max-width:760px){#list>li{grid-template-columns:1fr;padding:20px 0}#list .ar{grid-column:1;font-size:calc(33px*var(--s))}#list .tr{grid-column:1;grid-row:2;padding-top:8px}.tr p{max-width:none}}
 #pn{display:flex;justify-content:space-between;gap:16px;margin:12px 0 28px;padding-top:24px;border-top:1px solid var(--line)}#pn a{font:600 20px/1.4 Literata,serif;text-decoration:none}#pn a:last-child{text-align:end}#pn small{display:block;font:15px Albert,Nastaliq;color:var(--soft)}
-footer{margin-top:48px;background:var(--foot);color:var(--soft);font-size:15px;padding-block:36px calc(132px + env(safe-area-inset-bottom))}
-footer .w{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:14px 48px}footer h2{font-size:22px;margin:0;color:var(--ink)}footer p{margin:0;max-width:68ch}
-#src{display:block;margin:18px 0 0}#src div{display:flex;flex-wrap:wrap;gap:0 14px;padding:9px 0;border-top:1px solid var(--line)}#src dt{width:110px;font-size:15px}#src dd{flex:1 1 220px;font-weight:400;color:var(--ink)}#get .btn{margin-top:20px}
-@media(max-width:760px){footer .w{grid-template-columns:1fr}}
+footer{margin-top:48px;background:var(--field);color:#ffffffd9;font-size:15px;padding-block:48px calc(124px + env(safe-area-inset-bottom))}
+footer .w{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:36px 64px;width:100%}footer a{color:#fff}footer p{margin:0;max-width:64ch}
+.site{display:flex;align-items:center;gap:16px;font:600 clamp(34px,4.6vw,50px)/1.1 Literata,serif;letter-spacing:-.02em;text-decoration:none}.site svg{width:64px;height:64px;flex:none}.site .p{fill:var(--turq)}.site .p:first-child{fill:#fff}[data-sec=hadith] .site .p,[data-sec=library] .site .p{fill:#ffffff80}[data-sec] .site .p:first-child{fill:#fff}
+:lang(ur) .site{justify-content:flex-end}#get .btn{margin-top:26px;background:#fff;color:#14203f}
+footer h2{font-size:20px;margin:0 0 8px;color:#fff}
+#src{display:block;margin:16px 0 0}#src div{display:flex;flex-wrap:wrap;gap:0 14px;padding:9px 0;border-top:1px solid #ffffff38}#src dt{width:110px;font-size:15px;color:inherit}#src dd{flex:1 1 220px;font-weight:400;color:#fff}
+.by-line{grid-column:1/-1;max-width:none!important;border-top:1px solid #ffffff38;padding-top:20px;font-size:16px}.by-line b{color:#fff;font-weight:650}
+@media(max-width:760px){footer .w{grid-template-columns:1fr;gap:30px}}
 
 h2{font:600 28px/1.25 Literata,Nastaliq,serif;margin:20px 0 16px}:lang(ur) h2,:lang(ur) h3{line-height:2}
 .back{display:inline-flex;align-items:center;min-height:44px}

@@ -40,7 +40,9 @@ const header = (h1, lead, pic, extra = '') => `<header><div class="w"><div class
 const failed = `<div class="msg"><p>${'{fail}'}</p><button class="btn" data-do="retry">${'{retry}'}</button></div>`;
 const oops = () => failed.replace('{fail}', t('fail')).replace('{retry}', t('retry'));
 const wait = () => `<p class="msg wait">${t('loading')}</p>`;
-const foot = () => `<footer><div class="w"><h2>${t('disclaimer')}</h2><div><p>${t('about').replace(/(QuranEnc|HadeethEnc|IslamHouse)\.com/g, m => `<a href="https://${m.toLowerCase()}" dir="ltr">${m}</a>`)}</p><dl id="src"></dl><div id="get">${installBtn()}</div></div></div></footer>`;
+const foot = () => `<footer><div class="w"><div class="sign"><a class="site" href="/" dir="ltr"><svg viewBox="-212 -212 424 424" aria-hidden="true">${petals(11)}</svg>al-quran.it</a><div id="get">${installBtn()}</div></div>
+  <div class="info"><h2>${t('disclaimer')}</h2><p>${t('about').replace(/(QuranEnc|HadeethEnc|IslamHouse)\.com/g, m => `<a href="https://${m.toLowerCase()}" dir="ltr">${m}</a>`)}</p><dl id="src"></dl></div>
+  <p class="by-line">${t('developed')} <b><bdi>Touseef Ahmed</bdi></b>, ${t('city')}</p></div></footer>`;
 const installBtn = () => installer ? `<button class="btn" data-do="install">${t('install')}</button>` : '';
 const acts = (id, more = '') => `<div class="act">${more}<button class="ic" data-save="${id}" aria-pressed="${saved.some(x => x.id === id)}" aria-label="${t('save')}">${ICON.save}</button><button class="ic" data-copy="${id}" aria-label="${t('copy')}">${ICON.copy}</button></div>`;
 
