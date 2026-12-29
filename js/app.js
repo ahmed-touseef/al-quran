@@ -2,6 +2,7 @@ import { SURAHS, JUZ } from './surahs.js';
 import { TEXT } from './text.js';
 import { get, Q, H, L } from './api.js';
 import { chapters, chapterHtml } from './duas.js';
+import { player } from './player.js';
 import { go as movePill, snap } from './nav.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], root = document.documentElement;
@@ -130,7 +131,7 @@ function paintPlay() { $$('[data-play]').forEach(b => { const on = b.dataset.pla
 function play(id) {
   if (!id || playing === id) { audio.pause(); playing = null; return paintPlay() }
   playing = id; const [s, a] = id.split(':'); audio.src = VOICE + s.padStart(3, 0) + a.padStart(3, 0) + '.mp3';
-  audio.play().catch(e => { if (e.name !== 'AbortError' && playing === id) { playing = null; paintPlay(); say(t('fail')) } }); paintPlay();
+  deck.stop(); audio.play().catch(e => { if (e.name !== 'AbortError' && playing === id) { playing = null; paintPlay(); say(t('fail')) } }); paintPlay();
 }
 audio.addEventListener('ended', () => { const [s, a] = playing.split(':').map(Number), next = page.surah === s && $('#v' + (a + 1)); if (!next) return play(null); play(`${s}:${a + 1}`); next.scrollIntoView({ block: 'center' }) });
 
@@ -169,19 +170,30 @@ async function hadith(q, me) {
 }
 async function pages(me, fetchPage) {
   let p = 1; const next = async () => { $('#moreBox').innerHTML = wait(); let r; try { r = await fetchPage(p) } catch { if (me === turn) $('#moreBox').innerHTML = `<button class="btn" data-do="page">${t('retry')}</button>`; return }
-    if (me !== turn) return; $('#rows').insertAdjacentHTML('beforeend', r.html); watchCards(); $('#moreBox').innerHTML = p < r.last ? `<button class="btn" data-do="page">${t('more')}</button>` : r.html || p > 1 ? '' : `<p class="msg">${t('empty')}</p>`; p++ };
+    if (me !== turn) return; $('#rows').insertAdjacentHTML('beforeend', r.html); watchCards(); deck.paint(); $('#moreBox').innerHTML = p < r.last ? `<button class="btn" data-do="page">${t('more')}</button>` : r.html || p > 1 ? '' : `<p class="msg">${t('empty')}</p>`; p++ };
   page.next = next; await next();
 }
 
 /* ---------- Library ---------- */
 const TYPES = ['books', 'articles', 'audios', 'videos'];
 const safe = u => /^https:\/\//.test(u) ? esc(u) : '#';
-function item(x) {
-  const by = (x.prepared_by ?? []).filter(p => p.title && p.kind !== 'source').map(p => p.title), about = plain(x.description), files = x.attachments ?? [];
-  const file = f => { const e = (f.extension_type || '').toUpperCase();
-    return (e === 'MP3' ? `<audio controls preload="none" src="${safe(f.url)}"></audio>` : e === 'MP4' ? `<video controls preload="none" ${x.image ? `poster="${safe(x.image)}"` : ''} src="${safe(f.url)}"></video>` : '') + `<a class="file" href="${safe(f.url)}" target="_blank" rel="noopener"><span>${files.length > 1 && f.description ? esc(plain(f.description)) : t('open')}</span> <bdi>${esc(e)} ${esc(f.size)}</bdi></a>` };
-  return `<li class="item">${x.image ? `<img src="${safe(x.image)}" alt="" loading="lazy">` : ''}<div><h3>${esc(plain(x.title))}</h3>${by.length ? `<p class="by">${esc(by.join(', '))}</p>` : ''}${about && about !== plain(x.title) ? `<p class="ab">${esc(about)}</p>` : ''}${files.slice(0, 2).map(file).join('')}${files.length > 2 ? `<details><summary>${t('more')} (${files.length - 2})</summary>${files.slice(2).map(file).join('')}</details>` : ''}${from(x, 'audios')}</div></li>`;
+/* Recordings: one row each, with the parts of a series folded under it */
+const sounds = new Map();
+// Lists carry only the first ten files of an item. The whole item has them all.
+const whole = x => (x.num_attachments || 0) > (x.attachments ?? []).length ? get(`${L}/main/get-item/${+x.id}/${x.source_language || ui}/json`).then(y => { if (!y?.attachments) throw 0; return { ...x, attachments: y.attachments } }) : Promise.resolve(x);
+const partRow = (x, f, i) => `<li><button data-sound="${esc(x.id)}:${i}"><i>${i + 1}</i><span dir="auto">${esc(plain(f.description) || plain(x.title))}</span></button><a href="${safe(f.url)}" target="_blank" rel="noopener" aria-label="${t('open')} ${i + 1}" dir="ltr">${esc(f.size)}</a></li>`;
+function recording(x) {
+  const files = x.attachments ?? [], parts = deck.parts(x), n = Math.max(parts.length, parts.length ? x.num_attachments || 0 : 0), title = plain(x.title), about = plain(x.description), by = byline(x), f = files[0];
+  if (!f) return ''; sounds.set(String(x.id), x);
+  const left = deck.left(x.id), other = files.filter(g => !parts.includes(g));
+  return `<li class="track" data-id="${esc(x.id)}">${n ? `<button class="pl" data-sound="${esc(x.id)}:">${deck.face(n)}<span class="go"></span></button>` : `<span class="pl none">${deck.face(6)}</span>`}
+    <div class="tx"><h3 dir="auto">${esc(title)}</h3>${by ? `<p class="by" dir="auto">${esc(by)}</p>` : ''}${about && bare(about) !== bare(title) ? `<p class="ab" dir="auto">${esc(about)}</p>` : ''}
+    <p class="meta">${left ? `<span class="left">${t(n > 1 ? 'resume' : 'resume1', { a: left[0] + 1, b: clock(left[1]) })}</span>` : ''}${n === 1 ? `<a href="${safe(parts[0].url)}" target="_blank" rel="noopener">${t('open')} <bdi>${esc(parts[0].extension_type)} ${esc(parts[0].size)}</bdi></a>` : ''}${other.slice(0, 3).map(g => `<a href="${safe(g.url)}" target="_blank" rel="noopener">${t('open')} <bdi>${esc(g.extension_type)} ${esc(g.size)}</bdi></a>`).join('')}${from(x, 'audios')}</p>
+    ${n > 1 ? `<details data-parts="${esc(x.id)}"><summary>${t('parts', { n })}</summary><ol class="parts-list"></ol></details>` : ''}</div></li>`;
 }
+document.addEventListener('toggle', async e => { const d = e.target, id = d.dataset?.parts; if (!id || !d.open || d.dataset.full) return; const x = sounds.get(id), ol = d.querySelector('ol'); if (!x) return;
+  const show = y => { ol.innerHTML = deck.parts(y).map((f, i) => partRow(y, f, i)).join(''); deck.paint() }; show(x);
+  try { const y = await whole(x); sounds.set(id, y); d.dataset.full = 1; if (y !== x) show(y) } catch { say(t('fail')) } }, true);
 /* Videos: a grid of pictures and titles, and a page to watch one */
 const from = (x, type) => `<a class="from" href="https://islamhouse.com/${ui}/${type}/${+x.id || ''}/" target="_blank" rel="noopener">${t('source')}: <bdi>IslamHouse.com</bdi></a>`; // the page of the item, as IslamHouse asks
 const isVideo = f => /mp4/i.test(f.extension_type) || /\.mp4$/i.test(f.url);
@@ -191,7 +203,7 @@ const clock = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math
 function card(x) {
   const clips = (x.attachments ?? []).filter(isVideo); if (!clips.length) return '';
   known.set(String(x.id), x);
-  return `<li class="card"><a href="/library/?t=videos&v=${esc(x.id)}"><span class="th" data-clip="${safe(clips[0].url)}"><svg viewBox="-212 -212 424 424" aria-hidden="true">${petals(11)}</svg>${x.image ? `<img src="${safe(x.image)}" alt="" loading="lazy">` : ''}<span class="len">${clips.length > 1 ? t('parts', { n: clips.length }) : ''}</span></span><b>${esc(plain(x.title))}</b><small>${esc(byline(x))}</small></a>${from(x, 'videos')}</li>`;
+  return `<li class="card"><a href="/library/?t=videos&v=${esc(x.id)}"><span class="th" data-clip="${safe(clips[0].url)}"><svg viewBox="-212 -212 424 424" aria-hidden="true">${petals(11)}</svg>${x.image ? `<img src="${safe(x.image)}" alt="" loading="lazy">` : ''}<span class="len">${clips.length > 1 ? t('parts', { n: Math.max(clips.length, x.num_attachments || 0) }) : ''}</span></span><b>${esc(plain(x.title))}</b><small>${esc(byline(x))}</small></a>${from(x, 'videos')}</li>`;
 }
 // The source often lists a picture that does not exist. Then a frame of the video itself is shown. The length comes from the video too.
 const watcher = new IntersectionObserver(list => list.forEach(e => {
@@ -205,7 +217,7 @@ const watchCards = () => $$('.th:not([data-seen])').forEach(th => { th.dataset.s
   const img = th.querySelector('img'), begin = () => watcher.observe(th); if (!img) return begin();
   const judge = () => { if (!img.naturalWidth || img.naturalHeight > img.naturalWidth) img.remove(); else img.classList.add('on'); begin() };
   img.complete && img.naturalWidth ? judge() : (img.onload = img.onerror = judge) });
-document.addEventListener('error', e => { if (e.target.matches?.('.item img, .jacket img')) e.target.remove() }, true);
+document.addEventListener('error', e => { if (e.target.matches?.('.jacket img')) e.target.remove() }, true);
 
 // Articles have no picture at the source, so each gets a cover drawn from its title. Its place in the grid picks the colour, its number the flower.
 const bare = s => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
@@ -230,7 +242,7 @@ const videoPage = p => get(`${L}/main/videos/${ui}/${ui}/${p}/24/json`);
 async function watch(id, me) {
   $('#app').innerHTML = `<main class="w wide"><a class="back" href="/library/?t=videos">${t('allVideos')}</a><div id="body">${wait()}</div></main>` + foot();
   let x = known.get(id);
-  try { if (!x) { x = await get(`${L}/main/get-item/${encodeURIComponent(id)}/${ui}/json`); if (!x?.attachments) throw 0 } } catch { if (me === turn) $('#body').innerHTML = oops(); return }
+  try { if (!x) { x = await get(`${L}/main/get-item/${encodeURIComponent(id)}/${ui}/json`); if (!x?.attachments) throw 0 } else x = await whole(x).catch(() => x) } catch { if (me === turn) $('#body').innerHTML = oops(); return }
   if (me !== turn) return;
   const clips = x.attachments.filter(isVideo), other = x.attachments.filter(f => !isVideo(f)), title = plain(x.title), about = plain(x.description);
   document.title = `${title} | Al-Quran`;
@@ -242,12 +254,12 @@ async function watch(id, me) {
 }
 
 async function library(q, me) {
-  const type = TYPES.includes(q.get('t')) ? q.get('t') : 'books', videos = type === 'videos', grid = type !== 'audios', draw = { books: book, articles: article, audios: item, videos: card }[type];
+  const type = TYPES.includes(q.get('t')) ? q.get('t') : 'books', videos = type === 'videos', grid = type !== 'audios', draw = { books: book, articles: article, audios: recording, videos: card }[type];
   if (videos && q.get('v')) return watch(q.get('v'), me);
   // Twenty four pages in four groups, one group for each part of the library; the open one is white.
   const shelves = flower(petals(24, { r0: 90, len: i => [62, 88, 116, 116, 88, 62][i % 6], href: i => `/library/?t=${TYPES[i / 6 | 0]}`, label: i => t(TYPES[i / 6 | 0]) }) + ring('المكتبة', 76), true);
   $('#app').innerHTML = header(t('library'), t('libraryLead'), shelves) +
-    `<main class="w wide"><div class="tabs">${TYPES.map(k => `<a href="/library/?t=${k}" ${k === type ? 'aria-current="page"' : ''}>${t(k)} <span data-count="${k}"></span></a>`).join('')}</div><ul class="${grid ? 'cards' : 'items'} ${type === 'books' ? 'shelf' : ''}" id="rows"></ul><div id="moreBox"></div></main>` + foot();
+    `<main class="w wide"><div class="tabs">${TYPES.map(k => `<a href="/library/?t=${k}" ${k === type ? 'aria-current="page"' : ''}>${t(k)} <span data-count="${k}"></span></a>`).join('')}</div><ul class="${grid ? 'cards' : 'tracks'} ${type === 'books' ? 'shelf' : ''}" id="rows"></ul><div id="moreBox"></div></main>` + foot();
   $$('#rose .p').forEach((p, i) => p.classList.toggle('now', TYPES[i / 6 | 0] === type));
   get(`${L}/main/sitecontent/${ui}/${ui}/json`).then(r => { if (me === turn && Array.isArray(r)) r.forEach(b => { const e = $(`[data-count=${b.block_name}]`); if (e) e.textContent = b.items_count }) }).catch(() => {});
   await pages(me, p => (videos ? videoPage(p) : get(`${L}/main/${type}/${ui}/${ui}/${p}/${grid ? 24 : 20}/json`)).then(r => ({ html: (r?.data ?? []).map(draw).join(''), last: r?.links?.pages_number ?? 1 })));
@@ -288,6 +300,8 @@ async function savedPage(me) {
   if (V.length) credit(me);
 }
 
+const deck = player({ t, esc, plain, load, keep, say, clock, icon: svg, petals, byline, whole, quiet: () => { play(null); $$('video').forEach(v => v.muted || v.pause()) } });
+
 /* ---------- Pages and clicks ---------- */
 const place = p => p.startsWith('/hadith') ? 'hadith' : p.startsWith('/library') ? 'library' : p.startsWith('/duas') ? 'duas' : p.startsWith('/saved') ? 'saved' : 'quran';
 function render() {
@@ -298,7 +312,7 @@ function render() {
   $$('#nav a').forEach(a => { a.lastElementChild.textContent = t(a.dataset.v); a.dataset.v === sec ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current') });
   document.title = n >= 1 && n <= 114 ? `${SURAHS[n - 1].n}, surah ${n} | Al-Quran` : sec === 'quran' ? 'Al-Quran' : `${t(sec)} | Al-Quran`;
   if (sec === 'hadith') hadith(q, me); else if (sec === 'library') library(q, me); else if (sec === 'duas') duas(q, me); else if (sec === 'saved') savedPage(me); else if (n >= 1 && n <= 114) surah(n, me); else home();
-  movePill();
+  movePill(); deck.draw();
 }
 function visit(url) {
   const tabs = $('.tabs'), stay = tabs && url.startsWith('/library/?t=') && !url.includes('v=') ? Math.min(scrollY, tabs.getBoundingClientRect().top + scrollY - $('#top').getBoundingClientRect().bottom - 8) : 0; // switching library tabs keeps the tabs in view
@@ -321,6 +335,7 @@ document.addEventListener('click', e => {
   if (d.tr) { const at = page.cur; keep('tr', tr = d.tr); if (page.surah && at > 1) history.replaceState(null, '', '#v' + at); render() }
   else if (d.look || d.city) { if (d.look) { keep('look', look = d.look); $('#q').value = '' } else city = d.city; $$('[data-look]').forEach(x => x.setAttribute('aria-pressed', x.dataset.look === look)); $$('[data-city]').forEach(x => x.setAttribute('aria-pressed', x.dataset.city === city)); list(); const top = $('main').offsetTop - $('#pick').offsetHeight - 76; if (scrollY > top) scrollTo({ top, behavior: 'instant' }) }
   else if (d.play) play(d.play);
+  else if (d.sound) { const [id, i] = d.sound.split(':'), x = sounds.get(id); if (x) deck.start(x, i === '' ? undefined : +i) }
   else if (d.part) { const v = $('#player'); v.src = d.part; v.play().catch(() => {}); $$('[data-part]').forEach(x => x.setAttribute('aria-pressed', x === b)) }
   else if (d.copy) copy(d.copy);
   else if (d.save) { const on = !saved.some(x => x.id === d.save); saved = on ? [...saved, { id: d.save, title: d.save[0] === 'h' ? page.hadith.title : '' }] : saved.filter(x => x.id !== d.save); keep('saved2', saved); b.setAttribute('aria-pressed', on); say(t(on ? 'savedMsg' : 'removed')); if (place(location.pathname) === 'saved') render() }
@@ -335,6 +350,7 @@ document.addEventListener('click', e => {
 document.addEventListener('mouseover', e => { const p = e.target.closest?.('[data-tip]'), tip = $('#tip'); if (!p) return tip.classList.remove('on'); tip.textContent = p.dataset.tip; tip.classList.add('on'); const r = p.getBoundingClientRect(); tip.style.left = r.left + r.width / 2 + 'px'; tip.style.top = r.top - 8 + 'px' });
 $('#lng').addEventListener('change', e => { keep('ui', ui = e.target.value); tr = load('tr', ui); // the translation follows the menus until one is chosen
   render(); snap() });
+document.addEventListener('play', e => { if (e.target.tagName === 'VIDEO' && !e.target.muted) deck.stop() }, true);
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; const g = $('#get'); if (g) g.innerHTML = installBtn() });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
 render();

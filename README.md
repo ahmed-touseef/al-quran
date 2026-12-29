@@ -15,7 +15,7 @@ A calm place to read the Quran in Arabic with English, Italian and Urdu translat
 * Recorded English translation, played verse after verse
 * Hadith by topic in English, Italian and Urdu, with the Arabic text, grade, source and explanation
 * Duas from Hisn al-Muslim, 136 chapters in Arabic with Italian translation and notes. In English and Urdu the source has the book as a PDF, so the site links to it
-* Library in English, Italian and Urdu
+* Library in English, Italian and Urdu, with a player that keeps going from page to page and remembers where you stopped
 * Menus in English, Italian and Urdu, light and dark
 * Installs on a phone like an app, and keeps every surah you opened for reading without a connection
 * No accounts, no ads and no tracking. Saved items stay on the device
@@ -34,6 +34,7 @@ Plain HTML, CSS and JavaScript modules, with no framework and no build service.
 | `js/api.js` | Requests and the copy kept on the device |
 | `js/duas.js` | Cuts Hisn al-Muslim into chapters |
 | `js/nav.js` | The liquid navigation bar |
+| `js/player.js` | The player for library recordings |
 | `js/text.js` | Interface wording in three languages |
 | `tools/build.mjs` | Writes the 114 surah pages, the sitemap and the service worker version |
 
