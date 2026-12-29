@@ -188,7 +188,7 @@ const watchCards = () => $$('.th:not([data-seen])').forEach(th => { th.dataset.s
   const img = th.querySelector('img'), begin = () => watcher.observe(th); if (!img) return begin();
   const judge = () => { if (!img.naturalWidth || img.naturalHeight > img.naturalWidth) img.remove(); else img.classList.add('on'); begin() };
   img.complete && img.naturalWidth ? judge() : (img.onload = img.onerror = judge) });
-document.addEventListener('error', e => { if (e.target.matches?.('.item img')) e.target.remove() }, true);
+document.addEventListener('error', e => { if (e.target.matches?.('.item img, .jacket img')) e.target.remove() }, true);
 
 // Articles have no picture at the source, so each gets a cover drawn from its title. Its place in the grid picks the colour, its number the flower.
 const bare = s => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
@@ -198,6 +198,15 @@ function article(x, i) {
   const kind = f => `<bdi>${esc(f.extension_type)}${parseFloat(f.size) ? ' ' + esc(f.size) : ''}</bdi>`, long = title.length > 90 ? 'xl' : title.length > 48 ? 'l' : '';
   return `<li class="card art"><a href="${safe(f.url)}" target="_blank" rel="noopener"><span class="cover c${i % 4} ${long}"><svg viewBox="-212 -212 424 424" aria-hidden="true">${petals(6 + n % 7, { r0: 60, len: () => 150 })}</svg><b dir="auto">${esc(title)}</b></span>${by ? `<small>${esc(by)}</small>` : ''}${about && bare(about) !== bare(title) ? `<span class="ab" dir="auto">${esc(about)}</span>` : ''}<span class="kind"><u>${t('open')}</u> ${kind(f)}</span></a>${files.length > 1 ? `<details><summary>${t('files', { n: files.length })}</summary>${files.map(g => `<a class="file" href="${safe(g.url)}" target="_blank" rel="noopener"><span>${esc(plain(g.description)) || t('open')}</span> ${kind(g)}</a>`).join('')}</details>` : ''}</li>`;
 }
+
+// Books: the drawn cover is always there, and the real one covers it once it has loaded.
+function book(x, i) {
+  const files = x.attachments ?? [], f = files[0], title = plain(x.title), by = byline(x), n = +x.id || 0;
+  if (!f) return '';
+  const kind = f => `<bdi>${esc(f.extension_type)}${parseFloat(f.size) ? ' ' + esc(f.size) : ''}</bdi>`, long = title.length > 90 ? 'xl' : title.length > 45 ? 'l' : '';
+  return `<li class="card book"><a href="${safe(f.url)}" target="_blank" rel="noopener"><span class="jacket c${i % 4} ${long}" aria-hidden="true"><span dir="auto">${esc(title)}</span><svg viewBox="-212 -212 424 424">${petals(6 + n % 7, { r0: 60, len: () => 150 })}</svg>${x.image ? `<img src="${safe(x.image)}" alt="" loading="lazy">` : ''}</span><b dir="auto">${esc(title)}</b>${by ? `<small>${esc(by)}</small>` : ''}<span class="kind"><u>${t('open')}</u> ${kind(f)}</span></a>${files.length > 1 ? `<details><summary>${t('files', { n: files.length })}</summary>${files.map(g => `<a class="file" href="${safe(g.url)}" target="_blank" rel="noopener"><span>${esc(plain(g.description)) || t('open')}</span> ${kind(g)}</a>`).join('')}</details>` : ''}</li>`;
+}
+document.addEventListener('load', e => { const m = e.target; if (m.matches?.('.jacket img')) m.naturalWidth > m.naturalHeight * 1.1 ? m.remove() : m.classList.add('on') }, true);
 
 const videoPage = p => get(`${L}/main/videos/${ui}/${ui}/${p}/24/json`);
 async function watch(id, me) {
@@ -215,14 +224,12 @@ async function watch(id, me) {
 }
 
 async function library(q, me) {
-  const type = TYPES.includes(q.get('t')) ? q.get('t') : 'books', videos = type === 'videos', grid = videos || type === 'articles';
+  const type = TYPES.includes(q.get('t')) ? q.get('t') : 'books', videos = type === 'videos', grid = type !== 'audios', draw = { books: book, articles: article, audios: item, videos: card }[type];
   if (videos && q.get('v')) return watch(q.get('v'), me);
-  const pic = flower(petals(4, { href: i => `/library/?t=${TYPES[i]}`, label: i => t(TYPES[i]) }) + ring('المكتبة'), true);
-  $('#app').innerHTML = header(t('library'), t('libraryLead'), grid ? '' : pic).replace('<header>', grid ? '<header class="slim">' : '<header>') +
-    `<main class="w ${grid ? 'wide' : ''}"><div class="tabs">${TYPES.map(k => `<a href="/library/?t=${k}" ${k === type ? 'aria-current="page"' : ''}>${t(k)} <span data-count="${k}"></span></a>`).join('')}</div><ul class="${grid ? 'cards' : 'items'}" id="rows"></ul><div id="moreBox"></div></main>` + foot();
-  $$('#rose .p')[TYPES.indexOf(type)]?.classList.add('now');
+  $('#app').innerHTML = header(t('library'), t('libraryLead'), '').replace('<header>', '<header class="slim">') +
+    `<main class="w wide"><div class="tabs">${TYPES.map(k => `<a href="/library/?t=${k}" ${k === type ? 'aria-current="page"' : ''}>${t(k)} <span data-count="${k}"></span></a>`).join('')}</div><ul class="${grid ? 'cards' : 'items'} ${type === 'books' ? 'shelf' : ''}" id="rows"></ul><div id="moreBox"></div></main>` + foot();
   get(`${L}/main/sitecontent/${ui}/${ui}/json`).then(r => { if (me === turn && Array.isArray(r)) r.forEach(b => { const e = $(`[data-count=${b.block_name}]`); if (e) e.textContent = b.items_count }) }).catch(() => {});
-  await pages(me, p => (videos ? videoPage(p) : get(`${L}/main/${type}/${ui}/${ui}/${p}/${grid ? 24 : 20}/json`)).then(r => ({ html: (r?.data ?? []).map(videos ? card : grid ? article : item).join(''), last: r?.links?.pages_number ?? 1 })));
+  await pages(me, p => (videos ? videoPage(p) : get(`${L}/main/${type}/${ui}/${ui}/${p}/${grid ? 24 : 20}/json`)).then(r => ({ html: (r?.data ?? []).map(draw).join(''), last: r?.links?.pages_number ?? 1 })));
 }
 
 /* ---------- Saved ---------- */
