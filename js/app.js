@@ -27,7 +27,7 @@ const VOICES = [
 let ui = load('ui', null) || ({ it: 'it', ur: 'ur' }[navigator.language.slice(0, 2)] ?? 'en');
 if (!TEXT[ui]) ui = 'en';
 let tr = load('tr', ui), size = load('size', 1), voice = (VOICES.find(v => v.id === load('voice')) ?? VOICES[0]).id, saved = load('saved2', []), read = load('read', []), last = load('last', null);
-let turn = 0, page = {}, toastTimer, installer;
+let turn = 0, page = {}, toastTimer;
 const t = (k, v = {}) => TEXT[ui][k].replace(/\{(\w)\}/g, (m, x) => v[x] ?? '');
 
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -52,14 +52,15 @@ const failed = `<div class="msg"><p>${'{fail}'}</p><button class="btn" data-do="
 const oops = () => failed.replace('{fail}', t('fail')).replace('{retry}', t('retry'));
 const wait = () => `<p class="msg wait">${t('loading')}</p>`;
 const foot = () => {
-  const link = (to, k) => `<li><a href="${to}">${t(k)}</a></li>`, from = (k, site) => `<li><span>${k}</span><a href="https://${site.toLowerCase()}" target="_blank" rel="noopener" dir="ltr">${site}</a></li>`;
-  return `<footer><svg class="garden" viewBox="-212 -212 424 424" aria-hidden="true">${petals(38, { r0: 96, len: i => [116, 78][i % 2] })}</svg><div class="w">
-    <div class="sign"><a class="site" href="/" dir="ltr">al-quran.it</a><p>${t('about')}</p><div id="get">${installBtn()}</div></div>
-    <nav aria-label="${t('explore')}"><h2>${t('explore')}</h2><ul class="go-to">${link('/', 'quran')}${link('/library/?t=books', 'books')}${link('/hadith/', 'hadith')}${link('/library/?t=articles', 'articles')}${link('/duas/', 'duas')}${link('/audio/', 'audio')}${link('/saved/', 'saved')}${link('/library/?t=videos', 'videos')}</ul></nav>
-    <div><h2>${t('disclaimer')}</h2><ul class="origin">${from(t('quran'), 'QuranEnc.com')}${from(t('hadith'), 'HadeethEnc.com')}${from(`${t('duas')}, ${t('audio')}, ${t('library')}`, 'IslamHouse.com')}</ul></div>
-    <p class="maker">${t('developed')} <a href="https://www.touseefahmed.com" target="_blank" rel="noopener"><bdi>Touseef Ahmed</bdi></a><span>${t('city')}</span></p></div></footer>`;
+  const link = ([to, k]) => `<li><a href="${to}">${t(k)}</a></li>`, from = (k, site) => `<li><a href="https://${site.toLowerCase()}" target="_blank" rel="noopener"><bdi>${site}</bdi><small>${k}</small></a></li>`;
+  const list = (k, links) => `<nav aria-label="${t(k)}"><h2>${t(k)}</h2><ul>${links.map(link).join('')}</ul></nav>`;
+  return `<footer><div class="w">
+    <a class="site" href="/" dir="ltr"><svg viewBox="-212 -212 424 424" aria-hidden="true">${petals(11, { r0: 62 })}</svg>al-quran.it</a><p class="about">${t('about')}</p>
+    ${list('toRead', [['/', 'quran'], ['/hadith/', 'hadith'], ['/duas/', 'duas'], ['/saved/', 'saved']])}
+    ${list('library', [['/library/?t=books', 'books'], ['/library/?t=articles', 'articles'], ['/audio/', 'audio'], ['/library/?t=videos', 'videos']])}
+    <div class="origin"><h2>${t('disclaimer')}</h2><ul>${from(t('quran'), 'QuranEnc.com')}${from(t('hadith'), 'HadeethEnc.com')}${from(`${t('duas')}, ${t('audio')}, ${t('library')}`, 'IslamHouse.com')}</ul></div>
+    <p class="maker"><span>${t('developed')} <a href="https://www.touseefahmed.com" target="_blank" rel="noopener"><bdi>Touseef Ahmed</bdi></a></span><span>${t('city')}</span></p></div></footer>`;
 };
-const installBtn = () => installer ? `<button class="btn" data-do="install">${t('install')}</button>` : '';
 const acts = (id, more = '') => `<div class="act">${more}<button class="ic" data-save="${id}" aria-pressed="${saved.some(x => x.id === id)}" aria-label="${t('save')}">${ICON.save}</button><button class="ic" data-copy="${id}" aria-label="${t('copy')}">${ICON.copy}</button></div>`;
 
 /* ---------- Quran ---------- */
@@ -388,13 +389,12 @@ document.addEventListener('click', e => {
   else if (d.do === 'less' || d.do === 'more') { size = Math.min(1.45, Math.max(.85, +(size + (d.do === 'more' ? .15 : -.15)).toFixed(2))); keep('size', size); root.style.setProperty('--s', size); $('[data-do=less]').disabled = size <= .85; $('[data-do=more]').disabled = size >= 1.45 }
   else if (d.do === 'retry') render();
   else if (d.do === 'page') page.next();
-  else if (d.do === 'install') { installer.prompt(); installer = null; b.remove() }
   else if (b.id === 'mode') { const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches; root.dataset.theme = dark ? 'light' : 'dark'; keep('theme', root.dataset.theme) }
 });
 document.addEventListener('mouseover', e => { const p = e.target.closest?.('[data-tip]'), tip = $('#tip'); if (!p) return tip.classList.remove('on'); tip.textContent = p.dataset.tip; tip.classList.add('on'); const r = p.getBoundingClientRect(); tip.style.left = r.left + r.width / 2 + 'px'; tip.style.top = r.top - 8 + 'px' });
 $('#lng').addEventListener('change', e => { keep('ui', ui = e.target.value); tr = load('tr', ui); // the translation follows the menus until one is chosen
   render(); snap() });
 document.addEventListener('play', e => { if (e.target.tagName === 'VIDEO' && !e.target.muted) deck.stop() }, true);
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; const g = $('#get'); if (g) g.innerHTML = installBtn() });
+addEventListener('beforeinstallprompt', e => e.preventDefault()); // no install banner
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
 render();
