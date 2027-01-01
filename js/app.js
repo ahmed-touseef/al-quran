@@ -5,6 +5,7 @@ import { get, Q, H, L } from './api.js';
 import { chapters, chapterHtml } from './duas.js';
 import { player } from './player.js';
 import { go as movePill, snap } from './nav.js';
+import { PRIVACY, privacyText } from './privacy.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], root = document.documentElement;
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem('aq-' + k)) ?? d } catch { return d } };
@@ -59,7 +60,7 @@ const foot = () => {
     ${list('toRead', [['/', 'quran'], ['/hadith/', 'hadith'], ['/duas/', 'duas'], ['/saved/', 'saved']])}
     ${list('library', [['/library/?t=books', 'books'], ['/library/?t=articles', 'articles'], ['/audio/', 'audio'], ['/library/?t=videos', 'videos']])}
     <div class="origin"><h2>${t('disclaimer')}</h2><ul>${from(t('quran'), 'QuranEnc.com')}${from(t('hadith'), 'HadeethEnc.com')}${from(`${t('duas')}, ${t('audio')}, ${t('library')}`, 'IslamHouse.com')}</ul></div>
-    <p class="maker"><span>${t('developed')} <a href="https://www.touseefahmed.com" target="_blank" rel="noopener"><bdi>Touseef Ahmed</bdi></a></span><span>${t('city')}</span></p></div></footer>`;
+    <p class="maker"><span>${t('developed')} <a href="https://www.touseefahmed.com" target="_blank" rel="noopener"><bdi>Touseef Ahmed</bdi></a></span><a class="quiet" href="/privacy/">${PRIVACY[ui].title}</a><span>${t('city')}</span></p></div></footer>`;
 };
 const acts = (id, more = '') => `<div class="act">${more}<button class="ic" data-save="${id}" aria-pressed="${saved.some(x => x.id === id)}" aria-label="${t('save')}">${ICON.save}</button><button class="ic" data-copy="${id}" aria-label="${t('copy')}">${ICON.copy}</button></div>`;
 
@@ -344,7 +345,7 @@ async function savedPage(me) {
 const deck = player({ surah: i => nameOf(SURAHS[i]), voiceOf: id => { const v = VOICES.find(x => x.id === +id); return v ? `${voiceName(v)}. ${t(v.say)}` : '' }, t, esc, plain, load, keep, say, clock, icon: svg, petals, byline, whole, quiet: () => { play(null); $$('video').forEach(v => v.muted || v.pause()) } });
 
 /* ---------- Pages and clicks ---------- */
-const place = p => p.startsWith('/hadith') ? 'hadith' : p.startsWith('/library') ? 'library' : p.startsWith('/audio') ? 'audio' : p.startsWith('/duas') ? 'duas' : p.startsWith('/saved') ? 'saved' : 'quran';
+const place = p => p.startsWith('/hadith') ? 'hadith' : p.startsWith('/library') ? 'library' : p.startsWith('/audio') ? 'audio' : p.startsWith('/duas') ? 'duas' : p.startsWith('/saved') ? 'saved' : p.startsWith('/privacy') ? 'privacy' : 'quran';
 function render() {
   if (location.pathname.startsWith('/library') && /[?&]t=audios\b/.test(location.search)) history.replaceState(null, '', '/audio/'); // the old address
   const me = ++turn, path = location.pathname, q = new URLSearchParams(location.search), sec = place(path), n = +path.match(/^\/surah\/(\d+)/)?.[1];
@@ -352,8 +353,8 @@ function render() {
   root.lang = ui; root.dir = TEXT[ui].dir; document.body.dataset.sec = sec; root.style.setProperty('--s', size);
   $('#lng').value = ui; $('#lng').setAttribute('aria-label', t('language')); $('#mode').setAttribute('aria-label', t('theme')); $('#keepers').setAttribute('aria-label', t('saved'));
   $$('#nav a').forEach(a => { a.lastElementChild.textContent = t(a.dataset.v); a.dataset.v === sec ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current') });
-  document.title = n >= 1 && n <= 114 ? `${SURAHS[n - 1].n}, surah ${n} | Al-Quran` : sec === 'quran' ? 'Al-Quran' : `${t(sec)} | Al-Quran`;
-  if (sec === 'hadith') hadith(q, me); else if (sec === 'library') library(q, me); else if (sec === 'audio') audioPage(q, me); else if (sec === 'duas') duas(q, me); else if (sec === 'saved') savedPage(me); else if (n >= 1 && n <= 114) surah(n, me); else home();
+  document.title = n >= 1 && n <= 114 ? `${SURAHS[n - 1].n}, surah ${n} | Al-Quran` : sec === 'quran' ? 'Al-Quran' : `${sec === 'privacy' ? PRIVACY[ui].title : t(sec)} | Al-Quran`;
+  if (sec === 'hadith') hadith(q, me); else if (sec === 'library') library(q, me); else if (sec === 'audio') audioPage(q, me); else if (sec === 'duas') duas(q, me); else if (sec === 'saved') savedPage(me); else if (sec === 'privacy') $('#app').innerHTML = header(PRIVACY[ui].title, PRIVACY[ui].lead, '') + `<main class="w">${privacyText(ui)}</main>` + foot(); else if (n >= 1 && n <= 114) surah(n, me); else home();
   movePill(); deck.draw();
 }
 function visit(url) {

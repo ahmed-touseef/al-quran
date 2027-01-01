@@ -2,6 +2,7 @@
 import { writeFileSync as put, mkdirSync, readFileSync as read } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { SURAHS } from '../js/surahs.js';
+import { PRIVACY, privacyText } from '../js/privacy.js';
 const root = new URL('../', import.meta.url), at = p => new URL(p, root), site = 'https://al-quran.it';
 const tpl = read(at('tools/page.html'), 'utf8');
 const page = (path, title, about, words) => { if (path !== '/') mkdirSync(at('.' + path), { recursive: true });
@@ -14,8 +15,9 @@ page('/duas/', 'Duas from Hisn al-Muslim | Al-Quran', 'Supplications from the Qu
 page('/audio/', 'Quran recitation and Islamic lectures | Al-Quran', 'Listen to the whole Quran in Arabic, with English or Urdu, and to lectures in English, Italian and Urdu.', '<h1>Audio</h1>');
 page('/library/', 'Library of books, audio and video | Al-Quran', 'Islamic books, articles, audio and video from IslamHouse.com in English, Italian and Urdu.', '<h1>Library</h1>');
 page('/saved/', 'Saved | Al-Quran', 'Verses and hadith saved on this device.', '<h1>Saved</h1>');
+page('/privacy/', 'Privacy policy | Al-Quran', 'Privacy policy of the Android app Al Quran and of the website al-quran.it.', `<h1>${PRIVACY.en.title}</h1><p>${PRIVACY.en.lead}</p>${privacyText('en')}`);
 put(at('404.html'), read(at('index.html'), 'utf8').replace('<head>', '<head><meta name="robots" content="noindex">'));
-put(at('sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/hadith/', '/duas/', '/audio/', '/library/', ...SURAHS.map(s => `/surah/${s.i}/`)].map(p => `<url><loc>${site}${p}</loc></url>`).join('')}</urlset>\n`);
+put(at('sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/hadith/', '/duas/', '/audio/', '/library/', '/privacy/', ...SURAHS.map(s => `/surah/${s.i}/`)].map(p => `<url><loc>${site}${p}</loc></url>`).join('')}</urlset>\n`);
 put(at('robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${site}/sitemap.xml\n`);
-const h = createHash('sha1'); for (const f of ['css/style.css', 'js/app.js', 'js/api.js', 'js/duas.js', 'js/nav.js', 'js/pick.js', 'js/player.js', 'js/surahs.js', 'js/text.js', 'index.html']) h.update(read(at(f)));
+const h = createHash('sha1'); for (const f of ['css/style.css', 'js/app.js', 'js/api.js', 'js/duas.js', 'js/nav.js', 'js/pick.js', 'js/player.js', 'js/privacy.js', 'js/surahs.js', 'js/text.js', 'index.html']) h.update(read(at(f)));
 put(at('sw.js'), read(at('sw.js'), 'utf8').replace(/'site-[^']*'/, `'site-${h.digest('hex').slice(0, 10)}'`));
